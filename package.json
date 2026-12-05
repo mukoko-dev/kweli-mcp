@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.1.0",
   "license": "MIT",
-  "description": "Mukoko Kweli's agentic surface — MCP servers, ingestion agents, and their shared skills, as a turborepo of Cloudflare Workers.",
+  "description": "Mukoko Kweli's agentic surface \u2014 MCP servers, ingestion agents, and their shared skills, as a turborepo of Cloudflare Workers.",
   "packageManager": "pnpm@10.15.0",
   "engines": {
     "node": ">=22"
@@ -38,7 +38,9 @@
       "smol-toml": "^1.9.0",
       "vite": "^8.3.5",
       "sharp": "^0.35.5",
-      "zod@<4.6.6": ">=4.6.6"
+      "zod@<4.6.6": ">=4.6.6",
+      "cross-spawn@7": "^7.1.2",
+      "ws@8": "^8.23.1"
     }
   }
 }
