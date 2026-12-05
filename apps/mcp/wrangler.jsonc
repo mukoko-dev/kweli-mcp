@@ -26,7 +26,7 @@
     },
   ],
 
-  // Read-only from this worker's side: bulk-place-agent writes it,
+  // Read-only from this worker's side: Fundi Places writes it,
   // task_status/task_records here just read it.
   "d1_databases": [
     {
@@ -45,14 +45,15 @@
     { "binding": "OAUTH_KV", "id": "8fea5eb8d450402da1ea7d07645cc81d" },
   ],
 
-  // The two literal cross-worker bindings: seed_region/seed_admin_bulk call
-  // bulk-place-agent, request_place calls single-place-agent. Both fetches
-  // never leave Cloudflare's network — but each is still WorkOS M2M-gated on
-  // the agent side, using THIS worker's own credentials (BULK_M2M_*,
-  // SINGLE_M2M_* below), exactly like any other caller.
+  // Generation tools (seed_region, seed_admin_bulk, request_place) call Fundi
+  // Places (nyuchi/fundi, worker fundi-ingestion) through its PlacesService RPC
+  // entrypoint. The binding is the capability: no token, no Mongo credentials.
   "services": [
-    { "binding": "BULK_PLACE_AGENT", "service": "kweli-bulk-place-agent" },
-    { "binding": "SINGLE_PLACE_AGENT", "service": "kweli-single-place-agent" },
+    {
+      "binding": "FUNDI_PLACES",
+      "service": "fundi-ingestion",
+      "entrypoint": "PlacesService",
+    },
   ],
 
   // The Kweli MCP is a CONSUMER surface, so it serves from the consumer domain
@@ -114,8 +115,8 @@
   // stores). // Secrets and the dashboard vars kept by keep_vars come from the Previews
   // Base (`wrangler preview base-config secret put NAME`), not this file.
   // The route (kweli.mukoko.com/mcp*) is deliberately absent: routes never
-  // target a Preview. Service bindings from a Preview call the PRODUCTION
-  // bulk-place-agent and single-place-agent.
+  // target a Preview. The service binding from a Preview calls the PRODUCTION
+  // Fundi Places worker.
   "previews": {
     "d1_databases": [
       {
@@ -128,10 +129,10 @@
       { "binding": "OAUTH_KV", "id": "8fea5eb8d450402da1ea7d07645cc81d" },
     ],
     "services": [
-      { "binding": "BULK_PLACE_AGENT", "service": "kweli-bulk-place-agent" },
       {
-        "binding": "SINGLE_PLACE_AGENT",
-        "service": "kweli-single-place-agent",
+        "binding": "FUNDI_PLACES",
+        "service": "fundi-ingestion",
+        "entrypoint": "PlacesService",
       },
     ],
     "observability": { "enabled": true },

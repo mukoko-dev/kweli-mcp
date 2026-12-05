@@ -6,11 +6,9 @@
 //     `https://kweli.mukoko.com/mcp`.
 //
 // Generation tools (seed_region, seed_admin_bulk, request_place) don't touch
-// the queue/ledger/Mongo directly — they call bulk-place-agent's /
-// single-place-agent's own public POST /tasks over a service binding, minting
-// their own WorkOS M2M token exactly like any other Nyuchi/Mukoko app would.
-// There is no raw HTTP passthrough here for that — call the agents directly
-// if you're not an MCP client.
+// the queue/ledger/Mongo directly — they call Fundi Places' PlacesService RPC
+// entrypoint over a service binding (nyuchi/fundi). There is no raw HTTP
+// passthrough here for that; apps use the servers API.
 
 import OAuthProvider, {
   getOAuthApi,

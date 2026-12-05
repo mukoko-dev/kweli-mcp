@@ -11,11 +11,10 @@
  * ingestion inspection, and place generation (kweli_seed_region,
  * kweli_seed_admin_bulk, kweli_request_place).
  *
- * Generation tools do NOT touch the queue/ledger/Mongo directly. They mint
- * this MCP's own WorkOS M2M client_credentials token (a dedicated client per
- * target agent) and call bulk-place-agent's / single-place-agent's public
- * `POST /tasks` over a service binding, exactly as any other Nyuchi/Mukoko app
- * would.
+ * Generation tools do NOT touch the queue/ledger/Mongo directly. They call
+ * Fundi Places (nyuchi/fundi, worker fundi-ingestion) through its
+ * `PlacesService` RPC entrypoint over a service binding: inside the account,
+ * no token, and Fundi stays the only writer of places.
  *
  * Tool names carry the `kweli_` prefix so they cannot collide with another
  * server's `search_places` in a multi-server client. The unprefixed names the
@@ -44,9 +43,7 @@ import {
   sourceSchema,
 } from "@kweli-mcp/shared";
 import { overpassLookup, resolveHierarchy } from "@kweli-mcp/skills";
-import { fetchM2MToken } from "@kweli-mcp/workos-m2m";
 import type { Tracer } from "@kweli-mcp/telemetry";
-import { requireAuthkitDomain } from "./authkit-handler";
 import {
   PLACES_APP_CSP,
   PLACES_APP_HTML,
@@ -428,70 +425,40 @@ export function createKweliServer(deps: KweliDeps): McpServer {
     return deps.mongo();
   }
 
-  /** Mint this MCP's own M2M token and POST to an agent's public /tasks. */
-  async function callAgentTasks(
-    agentName: string,
-    agent: Fetcher,
-    creds: { clientId: string; clientSecret: string; organizationId?: string },
-    body: unknown,
+  /**
+   * Call one Fundi Places RPC method. A thrown error is Fundi rejecting the
+   * input (bad region, outside the boundary, place not found) or failing; its
+   * message is about the arguments, so the model can fix them.
+   */
+  async function callFundi(
+    method: string,
+    status: number,
+    call: (fundi: FundiPlaces) => Promise<unknown>,
   ) {
-    if (!creds.clientId || !creds.clientSecret) {
+    if (!env.FUNDI_PLACES) {
       throw new ConfigError(
-        `${agentName} is not configured on this deployment (no M2M credentials), so generation is unavailable. Ask an operator.`,
+        "Fundi Places is not configured on this deployment (no FUNDI_PLACES binding), so generation is unavailable. Ask an operator.",
       );
     }
-    const token = await fetchM2MToken({
-      authkitDomain: requireAuthkitDomain(env),
-      clientId: creds.clientId,
-      clientSecret: creds.clientSecret,
-      organizationId: creds.organizationId,
-    });
-    const resp = await agent.fetch("https://internal/tasks", {
-      method: "POST",
-      headers: tracer.outboundHeaders({
-        "content-type": "application/json",
-        authorization: `Bearer ${token}`,
-      }),
-      body: JSON.stringify(body),
-      signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
-    });
-    let result: unknown = null;
     try {
-      result = await resp.json();
-    } catch {
-      result = null;
-    }
-    if (!resp.ok) {
-      // A 4xx is the agent rejecting the request: its own error text is about
-      // the arguments, so the model can fix them. Anything else is ours.
-      const reason =
-        resp.status >= 400 &&
-        resp.status < 500 &&
-        result &&
-        typeof result === "object"
-          ? String(
-              (result as { error?: unknown; message?: unknown }).error ??
-                (result as { message?: unknown }).message ??
-                "",
-            )
-          : "";
+      const result = await call(env.FUNDI_PLACES);
+      return { agent: `fundi-places.${method}`, status, result };
+    } catch (e) {
+      const reason = e instanceof Error ? e.message : String(e);
       throw new ToolError(
-        resp.status >= 400 && resp.status < 500
-          ? `${agentName} rejected the task (HTTP ${resp.status})${reason ? `: ${reason.slice(0, 300)}` : ""}. Check the arguments and try again.`
-          : `${agentName} failed to accept the task (HTTP ${resp.status}). Try again shortly.`,
+        `Fundi Places could not ${method}: ${reason.slice(0, 300)}. Check the arguments and try again.`,
       );
     }
-    return { agent: agentName, status: resp.status, result };
   }
 
-  // ---- generation: forwarded to the independent agents ----
+  // ---- generation: forwarded to Fundi Places ----
 
   server.registerTool(
     "kweli_seed_region",
     {
       title: "Seed a region with places",
       description:
-        "Enqueue a bulk seed of OSM places for one region on bulk-place-agent. Use when a search for an " +
+        "Enqueue a seed of OSM places for one region on Fundi Places. Use when a search for an " +
         "area comes back empty and the area should exist in the graph (a search-miss or an app " +
         "empty-state). Returns at once with the agent's task id; ingestion runs asynchronously, so " +
         "follow it with kweli_get_task_status and kweli_get_task_records. Not for one named place: " +
@@ -510,15 +477,8 @@ export function createKweliServer(deps: KweliDeps): McpServer {
     },
     guarded("kweli_seed_region", async ({ region, categories, source }) =>
       jsonResult(
-        await callAgentTasks(
-          "bulk-place-agent",
-          env.BULK_PLACE_AGENT,
-          {
-            clientId: env.BULK_M2M_CLIENT_ID,
-            clientSecret: env.BULK_M2M_CLIENT_SECRET,
-            organizationId: env.WORKOS_ORGANIZATION_ID,
-          },
-          { region, categories: categories ?? "all", source },
+        await callFundi("seedRegion", 202, (fundi) =>
+          fundi.seedRegion({ region, categories: categories ?? "all", source }),
         ),
       ),
     ),
@@ -530,7 +490,7 @@ export function createKweliServer(deps: KweliDeps): McpServer {
       title: "Bulk seed many regions",
       description:
         "Fan one bulk intent (e.g. every African capital at a 20 km radius, or every settlement in a " +
-        "country) out into many atomic region seeds on bulk-place-agent. Heavy: use only for planned " +
+        "country) out into many atomic region seeds on Fundi Places. Heavy: use only for planned " +
         "coverage work, not to fill a single gap (use kweli_seed_region for that). Returns the agent's " +
         "response with the task ids.",
       inputSchema: z.object({ intent: bulkIntentSchema }),
@@ -539,16 +499,7 @@ export function createKweliServer(deps: KweliDeps): McpServer {
     },
     guarded("kweli_seed_admin_bulk", async ({ intent }) =>
       jsonResult(
-        await callAgentTasks(
-          "bulk-place-agent",
-          env.BULK_PLACE_AGENT,
-          {
-            clientId: env.BULK_M2M_CLIENT_ID,
-            clientSecret: env.BULK_M2M_CLIENT_SECRET,
-            organizationId: env.WORKOS_ORGANIZATION_ID,
-          },
-          { intent },
-        ),
+        await callFundi("seedBulk", 202, (fundi) => fundi.seedBulk(intent)),
       ),
     ),
   );
@@ -558,9 +509,10 @@ export function createKweliServer(deps: KweliDeps): McpServer {
     {
       title: "Request one named place",
       description:
-        "Ask single-place-agent to create exactly one named place, e.g. \"my company's office at this " +
-        'address". Search first (kweli_search_places): a repeat request creates a duplicate task. ' +
-        "Give coordinates when you have them; otherwise an address. Returns at once with a task id.",
+        "Create exactly one named place now on Fundi Places, e.g. \"my company's office at this " +
+        'address". If Kweli already has a place by that name within 150 m, that place is returned ' +
+        "instead (created: false). Give coordinates when you have them; otherwise an address. " +
+        "Returns the placeId.",
       inputSchema: z.object({
         name: z
           .string()
@@ -571,38 +523,19 @@ export function createKweliServer(deps: KweliDeps): McpServer {
         lng: lngSchema.optional(),
         address: z
           .string()
-          .max(500)
+          .max(300)
           .optional()
           .describe("Street address, used when lat/lng are unknown."),
-        requestedByPersonId: z
-          .string()
-          .max(200)
-          .optional()
-          .describe("The requesting person's id, if known."),
       }),
       outputSchema: taskOutput,
       annotations: ENQUEUE,
     },
-    guarded(
-      "kweli_request_place",
-      async ({ name, lat, lng, address, requestedByPersonId }) =>
-        jsonResult(
-          await callAgentTasks(
-            "single-place-agent",
-            env.SINGLE_PLACE_AGENT,
-            {
-              clientId: env.SINGLE_M2M_CLIENT_ID,
-              clientSecret: env.SINGLE_M2M_CLIENT_SECRET,
-            },
-            {
-              name,
-              lat,
-              lng,
-              address,
-              source: { kind: "ops_mcp", requestedByPersonId },
-            },
-          ),
+    guarded("kweli_request_place", async ({ name, lat, lng, address }) =>
+      jsonResult(
+        await callFundi("createPlace", 200, (fundi) =>
+          fundi.createPlace({ name, lat, lng, address, surface: "kweli-mcp" }),
         ),
+      ),
     ),
   );
 

@@ -35,23 +35,20 @@ the _same_ ones the old worker is using, so both cannot run at once.
 ## What it is
 
 `mukoko-dev/kweli`'s `workers/fundi-ingestion` was one Worker doing four jobs.
-This repo splits it into four Workers that deploy independently, over five
-shared packages.
+This repo split it into Workers that deploy independently, over shared packages.
 
-The split is deliberate rather than cosmetic: **the agents are not MCP-only.**
-`bulk-place-agent` and `single-place-agent` each own a public `POST /tasks`
-authenticated with a WorkOS M2M `client_credentials` token, so any
-Nyuchi or Mukoko app can call them directly. The MCP holds its own copy of each
-agent's client id and secret and calls the same public endpoint over a service
-binding — there is no internal-trust bypass.
+Place generation now lives in **Fundi Places** (`nyuchi/fundi`, worker
+`fundi-ingestion`). The region seeding and single-place agents that used to live
+here were folded into it. The MCP's generation tools (`kweli_seed_region`,
+`kweli_seed_admin_bulk`, `kweli_request_place`) call Fundi's `PlacesService` RPC
+entrypoint over a service binding: no token, and Fundi stays the only writer of
+places. Apps reach the same workflow through the servers API.
 
 ### Apps
 
 | App                              | Worker                            | Custom domain             | What it does                                                                    |
 | -------------------------------- | --------------------------------- | ------------------------- | ------------------------------------------------------------------------------- |
 | `apps/mcp`                       | `kweli-mcp`                       | `kweli.mukoko.com/mcp*`   | The Kweli MCP — graph reads, verification, place generation. WorkOS OAuth-gated |
-| `apps/bulk-place-agent`          | `kweli-bulk-place-agent`          | `fundi-bulk.nyuchi.dev`   | Region and country seeding from Overpass/OSM. Queue-driven, org-restricted      |
-| `apps/single-place-agent`        | `kweli-single-place-agent`        | `fundi-place.nyuchi.dev`  | One named place, created synchronously                                          |
 | `apps/verification-review-agent` | `kweli-verification-review-agent` | `kweli-review.nyuchi.dev` | **Stub.** Assists human review of ownership claims; never writes a tier         |
 
 Each agent is a Cloudflare Agent — a SQLite-backed Durable Object, one instance
@@ -161,14 +158,13 @@ pnpm test           # turbo run test
 pnpm type-check     # turbo run type-check
 pnpm lint           # turbo run lint
 
-pnpm --filter kweli-bulk-place-agent dev      # per-app wrangler dev
-pnpm --filter kweli-bulk-place-agent deploy
+pnpm --filter kweli-mcp dev      # per-app wrangler dev
+pnpm --filter kweli-mcp deploy
 ```
 
 Each app deploys independently — `wrangler deploy` from its own directory, or
-`pnpm --filter <name> deploy` from the root. Deploy `bulk-place-agent` and
-`single-place-agent` before `mcp` on the first deploy, so the `[[services]]`
-binding targets already exist.
+`pnpm --filter <name> deploy` from the root. `mcp` binds Fundi Places
+(`fundi-ingestion`, entrypoint `PlacesService`), so that worker must exist first.
 
 CI runs `pnpm type-check`, `pnpm test` and `pnpm build` on Node 22 for every
 push and pull request, plus the org lint gate. There is no deploy workflow;

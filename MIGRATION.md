@@ -1,5 +1,12 @@
 # Migration status: fundi-ingestion → kweli-mcp
 
+> **2026-12-05:** `apps/bulk-place-agent` and `apps/single-place-agent` are
+> gone. Their work lives in Fundi Places (`nyuchi/fundi`, worker
+> `fundi-ingestion`), which the MCP calls through its `PlacesService` RPC
+> entrypoint. The deployed `kweli-bulk-place-agent` and
+> `kweli-single-place-agent` workers are deleted once this MCP is deployed
+> with the new binding. The record below is kept as history.
+
 ## Architecture — owner decisions, 2026-10-10
 
 These decisions supersede anything below that disagrees with them. The sections

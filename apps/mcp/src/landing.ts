@@ -19,9 +19,8 @@ export function landingHtml(endpointPath = "/mcp"): string {
     <h1>Kweli MCP</h1>
     <p>Mukoko Kweli's agent-facing MCP — the trust graph (places, organizations,
       verification) and place generation (bulk region seeding, single named-place
-      requests) in one server. Generation tools enqueue work on independent agents
-      (bulk-place-agent, single-place-agent) any Nyuchi/Mukoko app can also call
-      directly.</p>
+      requests) in one server. Generation tools hand the work to Fundi Places, the
+      workflow every Mukoko app reaches through the servers API.</p>
     <p>The Model Context Protocol endpoint is at <code>${endpointPath}</code>, gated by
       WorkOS AuthKit — sign-in required, no organization restriction.</p>
     <p class="muted">© Nyuchi Web Services</p>
