@@ -30,7 +30,7 @@ const config = {
     // Workers types they rely on (Env, D1Database, the vitest-pool-workers
     // `cloudflare:test` module) and reports errors `tsc` never sees.
     // Remove an entry once that package's tsconfig covers its tests.
-    ignorePatterns: ["apps/mcp/test/**", "apps/bulk-place-agent/test/**"],
+    ignorePatterns: ["apps/mcp/test/**"],
     // Without typeCheck, `vp check` is oxlint only and passes type errors.
     options: { typeAware: true, typeCheck: true },
   },

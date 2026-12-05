@@ -8,6 +8,20 @@ import type { OAuthHelpers } from "@cloudflare/workers-oauth-provider";
 export {};
 
 declare global {
+  /** The PlacesService methods this worker calls (nyuchi/fundi workers/places/src/service.ts). */
+  interface FundiPlaces {
+    seedRegion(input: unknown): Promise<{ taskId: string; deduped: boolean }>;
+    seedBulk(
+      intent: unknown,
+    ): Promise<{ tasksCreated: number; deduped: number; taskIds: string[] }>;
+    createPlace(input: unknown): Promise<{
+      placeId: string;
+      entityId: string | null;
+      created: boolean;
+      matched: "kweli" | "osm" | "none";
+    }>;
+  }
+
   interface Env {
     // Extra browser Origin hostnames allowed on the MCP endpoint
     // (comma-separated). The request's own host and kweli.mukoko.com always are.
@@ -40,16 +54,9 @@ declare global {
     WORKOS_ALLOWED_ORG_IDS?: string;
     WORKOS_REQUIRED_PERMISSION?: string;
 
-    // Outbound M2M — the Kweli MCP's OWN credentials for calling each
-    // independent agent, distinct per agent (never shared with the
-    // interactive OAuth app above, and never shared between the two agents).
-    BULK_PLACE_AGENT: Fetcher;
-    BULK_M2M_CLIENT_ID: string;
-    BULK_M2M_CLIENT_SECRET: string;
-
-    SINGLE_PLACE_AGENT: Fetcher;
-    SINGLE_M2M_CLIENT_ID: string;
-    SINGLE_M2M_CLIENT_SECRET: string;
+    // Fundi Places (worker fundi-ingestion), entrypoint PlacesService. The
+    // binding is the capability: no token, no database credentials here.
+    FUNDI_PLACES?: FundiPlaces;
 
     // Telemetry (optional). The D1 `DB` binding above doubles as the
     // `agent_events` sink; OTLP export activates when an endpoint is set.

@@ -32,55 +32,6 @@ importers:
         specifier: ^6.0.3
         version: 6.0.3
 
-  apps/bulk-place-agent:
-    dependencies:
-      '@kweli-mcp/mongo':
-        specifier: workspace:*
-        version: link:../../packages/mongo
-      '@kweli-mcp/shared':
-        specifier: workspace:*
-        version: link:../../packages/shared
-      '@kweli-mcp/skills':
-        specifier: workspace:*
-        version: link:../../packages/skills
-      '@kweli-mcp/telemetry':
-        specifier: workspace:*
-        version: link:../../packages/telemetry
-      '@kweli-mcp/workos-m2m':
-        specifier: workspace:*
-        version: link:../../packages/workos-m2m
-      agents:
-        specifier: ^0.34.0
-        version: 0.34.0(@babel/core@7.29.7)(@babel/runtime@7.29.15)(@modelcontextprotocol/client@2.4.0)(@modelcontextprotocol/sdk@1.32.1(@cfworker/json-schema@4.1.6)(zod@4.6.7))(@modelcontextprotocol/server@2.4.0)(ai@6.0.246(zod@4.6.7))(just-bash@3.2.0)(react@19.2.8)(rolldown@1.2.15)(vite@8.3.5(@types/node@26.6.6)(esbuild@0.28.2)(yaml@2.9.1))(zod@4.6.7)
-      bson:
-        specifier: 7.3.4
-        version: 7.3.4
-      mongodb:
-        specifier: 7.9.1
-        version: 7.9.1(@mongodb-js/zstd@7.0.0)
-      zod:
-        specifier: ^4.6.7
-        version: 4.6.7
-    devDependencies:
-      '@cloudflare/vitest-plugin':
-        specifier: ^1.9.0
-        version: 1.9.0(@types/node@26.6.6)(vitest@5.1.1(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(vite@8.3.5(@types/node@26.6.6)(esbuild@0.28.2)(yaml@2.9.1)))
-      '@cloudflare/workers-types':
-        specifier: ^5.20261123.1
-        version: 5.20261123.1
-      '@types/node':
-        specifier: ^26.6.6
-        version: 26.6.6
-      typescript:
-        specifier: ^6.0.3
-        version: 6.0.3
-      vitest:
-        specifier: ^5.1.1
-        version: 5.1.1(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(vite@8.3.5(@types/node@26.6.6)(esbuild@0.28.2)(yaml@2.9.1))
-      wrangler:
-        specifier: ^4.166.0
-        version: 4.166.0(@cloudflare/workers-types@5.20261123.1)(@types/node@26.6.6)(vitest@5.1.1(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(vite@8.3.5(@types/node@26.6.6)(esbuild@0.28.2)(yaml@2.9.1)))
-
   apps/mcp:
     dependencies:
       '@cloudflare/workers-oauth-provider':
@@ -126,49 +77,6 @@ importers:
       '@modelcontextprotocol/client':
         specifier: 2.4.0
         version: 2.4.0
-      '@types/node':
-        specifier: ^26.6.6
-        version: 26.6.6
-      typescript:
-        specifier: ^6.0.3
-        version: 6.0.3
-      vitest:
-        specifier: ^5.1.1
-        version: 5.1.1(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(vite@8.3.5(@types/node@26.6.6)(esbuild@0.28.2)(yaml@2.9.1))
-      wrangler:
-        specifier: ^4.166.0
-        version: 4.166.0(@cloudflare/workers-types@5.20261123.1)(@types/node@26.6.6)(vitest@5.1.1(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(vite@8.3.5(@types/node@26.6.6)(esbuild@0.28.2)(yaml@2.9.1)))
-
-  apps/single-place-agent:
-    dependencies:
-      '@kweli-mcp/mongo':
-        specifier: workspace:*
-        version: link:../../packages/mongo
-      '@kweli-mcp/shared':
-        specifier: workspace:*
-        version: link:../../packages/shared
-      '@kweli-mcp/skills':
-        specifier: workspace:*
-        version: link:../../packages/skills
-      '@kweli-mcp/telemetry':
-        specifier: workspace:*
-        version: link:../../packages/telemetry
-      '@kweli-mcp/workos-m2m':
-        specifier: workspace:*
-        version: link:../../packages/workos-m2m
-      agents:
-        specifier: ^0.34.0
-        version: 0.34.0(@babel/core@7.29.7)(@babel/runtime@7.29.15)(@modelcontextprotocol/client@2.4.0)(@modelcontextprotocol/sdk@1.32.1(@cfworker/json-schema@4.1.6)(zod@4.6.7))(@modelcontextprotocol/server@2.4.0)(ai@6.0.246(zod@4.6.7))(just-bash@3.2.0)(react@19.2.8)(rolldown@1.2.15)(vite@8.3.5(@types/node@26.6.6)(esbuild@0.28.2)(yaml@2.9.1))(zod@4.6.7)
-      bson:
-        specifier: 7.3.4
-        version: 7.3.4
-      mongodb:
-        specifier: 7.9.1
-        version: 7.9.1(@mongodb-js/zstd@7.0.0)
-    devDependencies:
-      '@cloudflare/workers-types':
-        specifier: ^5.20261123.1
-        version: 5.20261123.1
       '@types/node':
         specifier: ^26.6.6
         version: 26.6.6
@@ -498,11 +406,6 @@ packages:
     peerDependenciesMeta:
       workerd:
         optional: true
-
-  '@cloudflare/vitest-plugin@1.9.0':
-    resolution: {integrity: sha512-q22U41oYuIUgoGSDmLnY0tSXBUE1d8kXj5tQ0kMccNr0o/OFnu5T4ZdclCcuVjtw+kt5vcDtyG/Imp7/9sTwCA==}
-    peerDependencies:
-      vitest: ^4.1.0 || ^5.0.0
 
   '@cloudflare/workerd-darwin-64@1.20261119.1':
     resolution: {integrity: sha512-yotoiTGXCl1gTRX+y5ZWSAmzAg6CcBJXhJL6C1DGWUhsjjezNe8FdzraNsefVTOeKsOid2EC+hqOzewczKLvmQ==}
@@ -1329,9 +1232,6 @@ packages:
 
   chownr@1.1.4:
     resolution: {integrity: sha512-jJ0bqzaylmJtVnNgzTeSOs8DPavpbYgEr/b0YL8/2GO3xJEhInFmhKMUnEJQjZumK7KXGFhUy89PrsJWlakBVg==}
-
-  cjs-module-lexer@1.2.3:
-    resolution: {integrity: sha512-0TNiGstbQmCFwt4akjjBg5pLRTSyj/PkWQ1ZoO2zntmg9yLqSRxwEa4iCfQLGjqhiqBfOJa7W/E8wfGrTDmlZQ==}
 
   cloudflare@5.2.0:
     resolution: {integrity: sha512-dVzqDpPFYR9ApEC9e+JJshFJZXcw4HzM8W+3DHzO5oy9+8rLC53G7x6fEf9A7/gSuSCxuvndzui5qJKftfIM9A==}
@@ -2420,9 +2320,6 @@ packages:
     peerDependencies:
       zod: '>=4.6.6'
 
-  zod@4.6.6:
-    resolution: {integrity: sha512-4UmzQUF5fxvfcYHlbjBmejU+w+hbDnWFx4aS8kBx7nPBHcO2SqPbpAG8snbdg+Xse4pRefR98hgjFgIMCI/UhA==}
-
   zod@4.6.7:
     resolution: {integrity: sha512-g8W2D2kU6a8untc053fX1uVBKzM7yqAxW/3zwk83+6RyF2+SKOuV+c0wBDhUwzV1PaGapmZH+rmcUzPf+3CGwg==}
 
@@ -2666,19 +2563,6 @@ snapshots:
       unenv: 2.0.0-rc.24
     optionalDependencies:
       workerd: 1.20261119.1
-
-  '@cloudflare/vitest-plugin@1.9.0(@types/node@26.6.6)(vitest@5.1.1(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(vite@8.3.5(@types/node@26.6.6)(esbuild@0.28.2)(yaml@2.9.1)))':
-    dependencies:
-      cjs-module-lexer: 1.2.3
-      esbuild: 0.28.2
-      miniflare: 5.20261119.0-beta(@types/node@26.6.6)
-      vitest: 5.1.1(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(vite@8.3.5(@types/node@26.6.6)(esbuild@0.28.2)(yaml@2.9.1))
-      zod: 4.6.6
-    transitivePeerDependencies:
-      - '@types/node'
-      - bufferutil
-      - kerberos
-      - utf-8-validate
 
   '@cloudflare/workerd-darwin-64@1.20261119.1':
     optional: true
@@ -3325,8 +3209,6 @@ snapshots:
 
   chownr@1.1.4:
     optional: true
-
-  cjs-module-lexer@1.2.3: {}
 
   cloudflare@5.2.0:
     dependencies:
@@ -4484,7 +4366,5 @@ snapshots:
     dependencies:
       zod: 4.6.7
     optional: true
-
-  zod@4.6.6: {}
 
   zod@4.6.7: {}

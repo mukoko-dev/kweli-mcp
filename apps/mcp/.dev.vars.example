@@ -30,20 +30,15 @@ WORKOS_CLIENT_ID="client_01KZPZYNSHSQEP2S6B0ZE9S9J0"
 # owns https://kweli.mukoko.com/callback for a DIFFERENT WorkOS client, so a
 # root-relative redirect here would hand our authorization code to it.
 
-# WORKOS_ORGANIZATION_ID is the org this MCP mints BULK M2M tokens *for* when
-# calling bulk-place-agent — not a restriction on who may sign in here.
+# WORKOS_ORGANIZATION_ID is sent as organization_id on the AuthKit sign-in
+# redirect (see src/authkit-handler.ts).
 WORKOS_ORGANIZATION_ID="org_01KRDAB894DJF5V38PT5617TV1"
 # Left unset on purpose: no org allowlist on interactive sign-in.
 WORKOS_ALLOWED_ORG_IDS=""
 WORKOS_REQUIRED_PERMISSION="mongodb:access"
 
-# Outbound M2M — one dedicated application per target agent. Never share a
-# pair between agents; the audience check is what stops one agent's token
-# opening the other.
-BULK_M2M_CLIENT_ID="client_..."
-BULK_M2M_CLIENT_SECRET="sk_..."
-SINGLE_M2M_CLIENT_ID="client_..."
-SINGLE_M2M_CLIENT_SECRET="sk_..."
+# Place generation goes to Fundi Places over the FUNDI_PLACES service binding;
+# it needs no credentials here.
 
 # Where this worker is mounted (see src/paths.ts). Optional; `/mcp` by default,
 # which is the deployed consumer endpoint: https://kweli.mukoko.com/mcp. Set it

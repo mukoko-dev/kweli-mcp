@@ -1,7 +1,7 @@
 # AGENTS.md — kweli-mcp
 
 Rules for any AI agent working in this repository. [`README.md`](./README.md) describes
-the Workers (`apps/mcp`, `apps/bulk-place-agent`, `apps/single-place-agent`) and the
+the Workers (`apps/mcp`, `apps/verification-review-agent`) and the
 shared packages; [`MIGRATION.md`](./MIGRATION.md) holds the architecture decisions and
 the cutover from the Next.js MCP in `mukoko-dev/kweli`.
 

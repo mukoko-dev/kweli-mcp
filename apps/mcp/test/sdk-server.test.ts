@@ -372,6 +372,75 @@ describe("Kweli MCP through the SDK client", () => {
     expect(text(r)).toContain("not configured");
   });
 
+  it("hands generation to Fundi Places over the service binding", async () => {
+    const calls: Array<[string, unknown]> = [];
+    const fundi = {
+      seedRegion: async (input: unknown) => {
+        calls.push(["seedRegion", input]);
+        return { taskId: "t-1", deduped: false };
+      },
+      seedBulk: async (intent: unknown) => {
+        calls.push(["seedBulk", intent]);
+        return { tasksCreated: 2, deduped: 0, taskIds: ["t-2", "t-3"] };
+      },
+      createPlace: async (input: unknown) => {
+        calls.push(["createPlace", input]);
+        return {
+          placeId: "p-1",
+          entityId: null,
+          created: true,
+          matched: "none",
+        };
+      },
+    };
+    const env = { ...ENV, FUNDI_PLACES: fundi } as unknown as Env;
+    const c = await connect((r) => handler.fetch(r, env, CTX));
+
+    const place = await c.callTool({
+      name: "kweli_request_place",
+      arguments: { name: "Office", lat: -17.8, lng: 31.0 },
+    });
+    expect(place.isError).toBeFalsy();
+    expect(place.structuredContent).toMatchObject({
+      agent: "fundi-places.createPlace",
+      result: { placeId: "p-1", created: true },
+    });
+
+    const bulk = await c.callTool({
+      name: "kweli_seed_admin_bulk",
+      arguments: { intent: { intent: "african_capitals" } },
+    });
+    expect(bulk.isError).toBeFalsy();
+    expect(bulk.structuredContent).toMatchObject({
+      result: { tasksCreated: 2 },
+    });
+
+    expect(calls[0]).toEqual([
+      "createPlace",
+      { name: "Office", lat: -17.8, lng: 31.0, surface: "kweli-mcp" },
+    ]);
+    // The bulk intent goes to Fundi as-is, not wrapped in another object.
+    expect(calls[1][0]).toBe("seedBulk");
+    expect(calls[1][1]).toMatchObject({ intent: "african_capitals" });
+  });
+
+  it("returns Fundi's rejection as a tool error the model can act on", async () => {
+    const fundi = {
+      createPlace: async () => {
+        throw new Error("no place found for that address");
+      },
+    };
+    const env = { ...ENV, FUNDI_PLACES: fundi } as unknown as Env;
+    const r = await (
+      await connect((req) => handler.fetch(req, env, CTX))
+    ).callTool({
+      name: "kweli_request_place",
+      arguments: { name: "Office", address: "1 Nowhere Rd" },
+    });
+    expect(r.isError).toBe(true);
+    expect(text(r)).toContain("no place found for that address");
+  });
+
   it("keeps every result under CHARACTER_LIMIT", async () => {
     const r = await (
       await connect()
