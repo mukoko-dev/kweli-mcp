@@ -21,6 +21,7 @@ import {
 import { kweliMcpHandler } from "./mcp-handler";
 import { mcpBasePath } from "./paths";
 import {
+  canonicalResource,
   decideAnonymous,
   isAuthServerMetadataPath,
   protectedResourceMetadata,
@@ -28,20 +29,22 @@ import {
   withMountIssuer,
 } from "./public-gate";
 
-// The mount point comes from the environment, which a Worker only has at fetch
-// time — so the provider is built on first request and cached per isolate,
-// keyed by base path so a changed var can't be served by a stale instance.
+// The mount point and the request origin are known only at fetch time, so the
+// provider is built on first request and cached per isolate. The cache key is
+// the canonical resource (origin + base path): 1.x binds every token to that
+// URL, and a different host or a changed mount must not reuse a stale one.
 type Mount = {
-  basePath: string;
   options: OAuthProviderOptions<Env>;
   provider: OAuthProvider<Env>;
   defaultHandler: KweliAuthkitApp;
 };
 
-let cachedMount: Mount | null = null;
+const cachedMounts = new Map<string, Mount>();
 
-function mountFor(basePath: string): Mount {
-  if (cachedMount?.basePath === basePath) return cachedMount;
+function mountFor(origin: string, basePath: string): Mount {
+  const resource = canonicalResource(origin, basePath);
+  const cached = cachedMounts.get(resource);
+  if (cached) return cached;
 
   const defaultHandler = createKweliAuthkitHandler(basePath);
   const options: OAuthProviderOptions<Env> = {
@@ -51,17 +54,24 @@ function mountFor(basePath: string): Mount {
     authorizeEndpoint: `${basePath}/authorize`,
     tokenEndpoint: `${basePath}/token`,
     clientRegistrationEndpoint: `${basePath}/register`,
-    // OAuth 2.1: S256 only. `plain` PKCE offers no protection.
-    allowPlainPKCE: false,
+    // 1.x requires this. It is the URL clients already connect to, and the
+    // audience 0.x stored on existing grants. The authorization server is the
+    // mount, not the origin: the origin-root metadata belongs to the Kweli
+    // web app. PKCE is S256 only.
+    resourceMetadata: {
+      resource,
+      authorization_servers: [resource],
+      bearer_methods_supported: ["header"],
+      resource_name: "Mukoko Kweli",
+    },
   };
 
   const mount: Mount = {
-    basePath,
     options,
     provider: new OAuthProvider(options),
     defaultHandler,
   };
-  cachedMount = mount;
+  cachedMounts.set(resource, mount);
   return mount;
 }
 
@@ -72,8 +82,8 @@ export default {
     ctx: ExecutionContext,
   ): Promise<Response> {
     const basePath = mcpBasePath(env);
-    const { options, provider, defaultHandler } = mountFor(basePath);
     const { origin, pathname } = new URL(request.url);
+    const { options, provider, defaultHandler } = mountFor(origin, basePath);
 
     // Discovery for MCP clients, served under paths the zone routes send here
     // (wrangler.jsonc). The origin-root documents belong to the Kweli web app.

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  canonicalResource,
   decideAnonymous,
   isAuthServerMetadataPath,
   PUBLIC_TOOLS,
@@ -117,6 +118,7 @@ describe("the sign-in signal and discovery", () => {
       resource: string;
       authorization_servers: string[];
     };
+    expect(canonicalResource(origin, "/mcp")).toBe("https://kweli.mukoko.com/mcp");
     expect(body.resource).toBe("https://kweli.mukoko.com/mcp");
     // The origin's own metadata is the web app's and points at WorkOS.
     expect(body.authorization_servers).toEqual([
