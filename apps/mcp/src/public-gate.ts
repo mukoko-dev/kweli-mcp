@@ -124,6 +124,16 @@ export function rewriteLegacyToolNames(raw: string): string | undefined {
   return rewritten ? JSON.stringify(parsed) : undefined;
 }
 
+/**
+ * The URL MCP clients connect to, and the audience every access token is
+ * bound to. `@cloudflare/workers-oauth-provider` 1.x requires this as
+ * `resourceMetadata.resource`. 0.x advertised the same value on the protected
+ * resource document below, so existing grants already carry it.
+ */
+export function canonicalResource(origin: string, basePath: string): string {
+  return `${origin}${basePath}`;
+}
+
 /** Where this worker's RFC 9728 protected-resource metadata lives. */
 export function resourceMetadataUrl(origin: string, basePath: string): string {
   return `${origin}/.well-known/oauth-protected-resource${basePath}`;
@@ -160,10 +170,13 @@ export function protectedResourceMetadata(
   origin: string,
   basePath: string,
 ): Response {
+  const resource = canonicalResource(origin, basePath);
   return Response.json(
     {
-      resource: `${origin}${basePath}`,
-      authorization_servers: [`${origin}${basePath}`],
+      resource,
+      // The mount, not the origin. The origin-root authorization server
+      // belongs to the Kweli web app and points at WorkOS.
+      authorization_servers: [resource],
       bearer_methods_supported: ["header"],
       resource_name: "Mukoko Kweli",
     },

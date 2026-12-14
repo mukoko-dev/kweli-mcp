@@ -244,6 +244,13 @@ Two details that are load-bearing rather than cosmetic:
   `/mcp/health` to the default handler itself, before the provider can claim
   them. The token and registration endpoints are exact-matched by the provider
   ahead of the prefix check, so those stay with it.
+- From `@cloudflare/workers-oauth-provider` 1.0 the provider requires
+  `resourceMetadata.resource`, and every token is bound to it. The value is
+  the request origin plus the mount (`https://kweli.mukoko.com/mcp` in
+  production) — the same URL the protected-resource document already
+  advertised, which is what existing grants carry. `authorization_servers` is
+  that mount, not the bare origin. Plain PKCE is no longer an option; 1.2
+  accepts S256 only.
 - The redirect URI **must** stay mount-relative. `https://kweli.mukoko.com/callback`
   is a real route belonging to the Kweli web app's own AuthKit client, so an
   origin-relative redirect would deliver this MCP's authorization code to a

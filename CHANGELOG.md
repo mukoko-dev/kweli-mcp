@@ -7,6 +7,12 @@ All notable changes to this repository are documented here. The format follows
 
 ### Changed
 
+- **`@cloudflare/workers-oauth-provider` 1.4.** The provider now requires
+  `resourceMetadata.resource`. It is the request origin plus the mount (the
+  URL the protected-resource document already advertised, and the audience
+  existing grants carry). `authorization_servers` stays the mount, not the
+  bare origin. Plain PKCE is no longer configurable; the library accepts
+  S256 only.
 - **The Kweli MCP (`apps/mcp`) runs on the official MCP TypeScript SDK v2**
   ([#57](https://github.com/mukoko-dev/kweli-mcp/issues/57)).
   `@modelcontextprotocol/server` 2.4.0 replaces `@modelcontextprotocol/sdk`

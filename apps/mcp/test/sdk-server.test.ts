@@ -520,6 +520,40 @@ describe("the MCP endpoint over HTTP", () => {
     );
   });
 
+  it("publishes the mount as the resource and the authorization server", async () => {
+    const env = { ...ENV, OAUTH_KV: {} } as unknown as Env;
+    const resource = await worker.fetch(
+      new Request(
+        "https://kweli.mukoko.com/.well-known/oauth-protected-resource/mcp",
+      ),
+      env,
+      CTX,
+    );
+    expect(resource.status).toBe(200);
+    await expect(resource.json()).resolves.toMatchObject({
+      resource: "https://kweli.mukoko.com/mcp",
+      authorization_servers: ["https://kweli.mukoko.com/mcp"],
+      bearer_methods_supported: ["header"],
+      resource_name: "Mukoko Kweli",
+    });
+
+    const authServer = await worker.fetch(
+      new Request(
+        "https://kweli.mukoko.com/.well-known/oauth-authorization-server/mcp",
+      ),
+      env,
+      CTX,
+    );
+    expect(authServer.status).toBe(200);
+    const metadata = (await authServer.json()) as Record<string, unknown>;
+    expect(metadata.issuer).toBe("https://kweli.mukoko.com/mcp");
+    expect(metadata.authorization_endpoint).toBe(
+      "https://kweli.mukoko.com/mcp/authorize",
+    );
+    expect(metadata.token_endpoint).toBe("https://kweli.mukoko.com/mcp/token");
+    expect(metadata.code_challenge_methods_supported).toEqual(["S256"]);
+  });
+
   it("says plainly when the graph is not connected on a deployment", async () => {
     const env = { ...ENV, OAUTH_KV: {} } as unknown as Env;
     const c = await connect((r) => worker.fetch(r, env, CTX));
