@@ -14,13 +14,13 @@
     "build": "tsc --noEmit"
   },
   "dependencies": {
-    "agents": "^0.35.0"
+    "agents": "^0.36.2"
   },
   "devDependencies": {
-    "@cloudflare/workers-types": "^5.20261205.1",
-    "@types/node": "^26.6.11",
+    "@cloudflare/workers-types": "^5.20261211.1",
+    "@types/node": "^26.6.12",
     "typescript": "^6.0.3",
     "vitest": "^5.1.2",
-    "wrangler": "^4.171.1"
+    "wrangler": "^4.173.1"
   }
 }
