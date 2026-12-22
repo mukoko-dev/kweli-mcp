@@ -39,11 +39,11 @@ describe("places map view", () => {
   });
 
   it("has a script that parses", () => {
-    const scripts = [
-      ...PLACES_APP_HTML.matchAll(/<script>([\s\S]*?)<\/script>/g),
-    ];
-    expect(scripts).toHaveLength(1);
-    expect(() => new Function(scripts[0]![1]!)).not.toThrow();
+    const parts = PLACES_APP_HTML.split("<script>");
+    expect(parts).toHaveLength(2);
+    const [script, ...rest] = parts[1]!.split("</script>");
+    expect(rest).toHaveLength(1);
+    expect(() => new Function(script!)).not.toThrow();
   });
 
   it("styles every tier above 0 in light and dark", () => {
