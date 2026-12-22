@@ -6,7 +6,7 @@
 > entrypoint. The deployed `kweli-bulk-place-agent` and
 > `kweli-single-place-agent` workers are deleted once this MCP is deployed
 > with the new binding. The record below is kept as history.
-
+>
 > **2026-12-22, stopgap:** `apps/mcp` was routed at `kweli.mukoko.com/mcp`
 > without a way to read the graph, so every place search failed. It now uses
 > the connection string already in the account Secrets Store
