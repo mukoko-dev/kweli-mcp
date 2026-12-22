@@ -86,6 +86,19 @@
     },
   ],
 
+  // The graph's MongoDB connection string, from the account Secrets Store (the
+  // same secret mukoko-weather-mongo-bridge and nyuchi-servers-api-edge use).
+  // A stopgap until the shared Kweli Workers can serve these reads over a
+  // service binding; see src/graph-uri.ts. The secret can write, but no tool
+  // here does: Fundi Places stays the only writer.
+  "secrets_store_secrets": [
+    {
+      "binding": "MUKOKO_MONGODB_RW_URI",
+      "store_id": "56f84bfa8a564c54a95dbf4f4b4281b4",
+      "secret_name": "MUKOKO_MONGODB_RW_URI",
+    },
+  ],
+
   // The anonymous door's per-IP limit (public-gate.ts), as the Next.js MCP
   // it replaces had: 60 calls a minute per IP.
   "ratelimits": [

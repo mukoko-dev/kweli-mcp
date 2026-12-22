@@ -7,6 +7,13 @@
 > `kweli-single-place-agent` workers are deleted once this MCP is deployed
 > with the new binding. The record below is kept as history.
 
+> **2026-12-22, stopgap:** `apps/mcp` was routed at `kweli.mukoko.com/mcp`
+> without a way to read the graph, so every place search failed. It now uses
+> the connection string already in the account Secrets Store
+> (`MUKOKO_MONGODB_RW_URI`), as the owner pointed out. This is a temporary exception to decision 6 for
+> `apps/mcp` only. The target is one Mukoko MCP that shares the same Workers
+> as the web apps and the API over service bindings.
+
 ## Architecture — owner decisions, 2026-10-10
 
 These decisions supersede anything below that disagrees with them. The sections

@@ -24,8 +24,9 @@ import {
 import type { MongoClient } from "mongodb";
 import { buildClient } from "@kweli-mcp/mongo";
 import { buildSink, Tracer } from "@kweli-mcp/telemetry";
+import { graphUri } from "./graph-uri";
 import { rewriteLegacyToolNames } from "./public-gate";
-import { ConfigError, createKweliServer, type KweliDeps } from "./server";
+import { createKweliServer, type KweliDeps } from "./server";
 
 /** Browser Origins allowed besides the request's own host. */
 function allowedOrigins(env: Env, requestHost: string): string[] {
@@ -86,12 +87,7 @@ export function createKweliMcpHandler(overrides: HandlerOverrides = {}) {
             client = await overrides.mongo(env);
             return client;
           }
-          if (!env.MONGODB_URI) {
-            throw new ConfigError(
-              "The Kweli graph is not connected on this deployment yet, so this read cannot run. Try again later, or use https://kweli.mukoko.com.",
-            );
-          }
-          const c = buildClient(env.MONGODB_URI);
+          const c = buildClient(await graphUri(env));
           await c.connect();
           client = c;
           return c;
