@@ -27,6 +27,10 @@ export function buildClient(uri: string): MongoClient {
     appName: "fundi/cloudflare-worker",
     maxPoolSize: 5,
     serverSelectionTimeoutMS: 15_000,
+    // Every caller of this client only reads. The primary is busy enough that
+    // a scan needing 0.1 s of CPU waited up to 8 s there (2026-12-22), while
+    // the replicas answer in under half a second.
+    readPreference: "secondaryPreferred",
   };
   return new MongoClient(uri, options);
 }
