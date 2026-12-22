@@ -1,3 +1,4 @@
+import { buildClient } from "@kweli-mcp/mongo";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createKweliAuthkitHandler } from "../src/authkit-handler";
 import { graphUri } from "../src/graph-uri";
@@ -40,6 +41,13 @@ describe("graphUri", () => {
     await expect(failing).rejects.toBeInstanceOf(ConfigError);
     await expect(failing).rejects.not.toThrow(/MUKOKO_MONGODB_RW_URI/);
     expect(log).toHaveBeenCalledOnce();
+  });
+});
+
+describe("buildClient", () => {
+  it("reads from the replicas, falling back to the primary", () => {
+    const client = buildClient("mongodb://localhost:27017");
+    expect(client.readPreference.mode).toBe("secondaryPreferred");
   });
 });
 

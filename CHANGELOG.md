@@ -70,6 +70,8 @@ All notable changes to this repository are documented here. The format follows
   It now reads the connection string from the account Secrets Store
   (`MUKOKO_MONGODB_RW_URI`), a stopgap until the shared Kweli Workers serve
   these reads (`apps/mcp/src/graph-uri.ts`).
+- **Searches read from the database's replicas.** On the busy primary a search
+  took 4 to 8 seconds, and one with few matches hit the 10 second limit.
 - **A refused sign-in names its reason.** The callback page shows and logs the
   WorkOS error code (for example `invalid_scope`) instead of only
   "Authorization failed".
