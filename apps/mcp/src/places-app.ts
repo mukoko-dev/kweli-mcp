@@ -1,42 +1,64 @@
 /**
- * Kweli places map — the MCP App (ported from mukoko-dev/kweli
- * `lib/mcp/places-app.ts`; keep the two in step until that route retires) (io.modelcontextprotocol/ui) that hosts
- * render for `kweli_search_places` results: a map of rating pins over a row of
- * place cards. Selecting a place calls `kweli_get_place` back through the host
- * and opens a small detail card under the map.
+ * Kweli places map: the MCP App (io.modelcontextprotocol/ui) that hosts
+ * render for `kweli_search_places` results. A map with numbered pins over a
+ * row of place cards; each card names the place's category, area and Bundu
+ * tier and gives directions in one tap. Selecting a place calls
+ * `kweli_get_place` back through the host and opens its details below.
  *
- * Served as the `ui://kweli/places-map.html` resource (see
- * `apps/mcp/src/mcp.ts`). The document is self-contained: the host renders
- * it in a sandboxed iframe whose CSP only admits the origins declared in
- * PLACES_APP_CSP, so every script, style and image origin it uses must be
- * listed there.
+ * The base map is Nyuchi Maps (maps.nyuchi.com) drawn by MapLibre GL, as on
+ * Kweli's own site.
  *
- * Colours mirror the mineral tokens in mukoko-dev/kweli's `app/globals.css` (the iframe
- * cannot read the app's stylesheet): Malachite is Kweli's brand overlay,
- * and the verification tiers keep their own minerals. Host theme
- * variables win where the host supplies them.
+ * Served as the `ui://kweli/places-map.html` resource (see `server.ts`). The
+ * host renders it in a sandboxed iframe whose CSP only admits the origins
+ * declared in PLACES_APP_CSP, so every script, style, tile and image origin
+ * it uses must be listed there. The cards never wait for the map, and a host
+ * that cannot draw it (no WebGL, or a CSP that refuses MapLibre's worker)
+ * still shows the cards.
  *
- * No place text is ever written as HTML — every value goes through
- * `textContent` — because place names and descriptions are community data.
+ * Colours, tier names and sizes are Mzizi's: the `--tier-*` pairs, spacing
+ * and touch floors of `mzizi-tokens-globals` (the iframe cannot read an app's
+ * stylesheet). Host theme variables win where the host supplies them.
+ *
+ * No place text is ever written as HTML (every value goes through
+ * `textContent`) because place names and descriptions are community data.
  */
+
+import { DIRECTIONS_URL } from "./place-context";
 
 export const PLACES_APP_URI = "ui://kweli/places-map.html";
 export const PLACES_APP_MIME = "text/html;profile=mcp-app";
 
-const LEAFLET = "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4";
+export const NYUCHI_MAPS = "https://maps.nyuchi.com";
+
+/**
+ * MapLibre GL, pinned with its hashes. 5.x and not 6.x: 6 ships ES modules
+ * only and starts its worker from its own URL, which a sandboxed iframe
+ * refuses. 5.20 or later: older ones ignore the worker's messages when the
+ * iframe has no origin of its own.
+ */
+export const MAPLIBRE = {
+  origin: "https://cdn.jsdelivr.net",
+  js: "https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.2/dist/maplibre-gl.js",
+  jsHash:
+    "sha384-X6kbdejl82fAIaiA17OIV7LfhWyT6rQvwuUjE6h1+vcrMM+DMjVkzy6lgHDrNksF",
+  css: "https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.2/dist/maplibre-gl.css",
+  cssHash:
+    "sha384-uTttxo/aOKbdE5RlD/SPzSDoDmNvGlUYPjONi2MN/b7c9HPSvW07OIuyP7uL6jxK",
+} as const;
 
 /** Every external origin the view touches. Hosts build the iframe CSP from this. */
 export const PLACES_APP_CSP = {
   resourceDomains: [
-    "https://cdnjs.cloudflare.com",
-    "https://*.tile.openstreetmap.org",
-    // Place photos — the same image hosts the web app's CSP admits.
+    MAPLIBRE.origin,
+    NYUCHI_MAPS,
+    // Place photos: the same image hosts the web app's CSP admits.
     "https://*.public.blob.vercel-storage.com",
     "https://*.googleusercontent.com",
     "https://tdcpuzqyoodrdsxldgsh.supabase.co",
     "https://cdn.brandfetch.io",
   ],
-  connectDomains: [] as string[],
+  // The map style, tiles, glyphs and sprites are fetched, not embedded.
+  connectDomains: [NYUCHI_MAPS],
 };
 
 export const PLACES_APP_HTML = `<!doctype html>
@@ -45,7 +67,6 @@ export const PLACES_APP_HTML = `<!doctype html>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Kweli places</title>
-<link rel="stylesheet" href="${LEAFLET}/leaflet.min.css" />
 <style>
   :root {
     --bg: var(--color-background-primary, #ffffff);
@@ -55,9 +76,11 @@ export const PLACES_APP_HTML = `<!doctype html>
     --line: var(--color-border-primary, #e5e4e1);
     --brand: #004d40;
     --brand-fg: #ffffff;
-    --pin: #ffffff;
-    --pin-fg: #141413;
-    --t1: #8b4513; --t2: #0047ab; --t3: #8b5a00; --t4: #4b0082;
+    /* Mzizi --tier-*-container and --tier-*-on-container, tiers 1 to 4. */
+    --t1: #f5e6d3; --t1-fg: #5d2906;
+    --t2: #e3f2fd; --t2-fg: #002966;
+    --t3: #fff8e1; --t3-fg: #3e2723;
+    --t4: #f3e5f5; --t4-fg: #2e004d;
     --radius-card: 14px;
     --radius-inner: 7px;
     color-scheme: light;
@@ -70,70 +93,90 @@ export const PLACES_APP_HTML = `<!doctype html>
     --line: var(--color-border-primary, #3a3936);
     --brand: #64ffda;
     --brand-fg: #00251a;
-    --pin: #2a2927;
-    --pin-fg: #f5f4ef;
-    --t1: #e07a4d; --t2: #64b5f6; --t3: #ffd740; --t4: #b388ff;
+    --t1: #3e2817; --t1-fg: #f5e6d3;
+    --t2: #001f3f; --t2-fg: #b3e5fc;
+    --t3: #332200; --t3-fg: #ffecb3;
+    --t4: #1a0033; --t4-fg: #e3c2e8;
     color-scheme: dark;
   }
   * { box-sizing: border-box; }
   html, body { margin: 0; background: var(--bg); color: var(--fg);
-    font: 14px/1.4 var(--font-sans, "Noto Sans", system-ui, sans-serif); }
+    font: 17px/1.5 var(--font-sans, "Noto Sans", system-ui, sans-serif); }
   .card { border: 1px solid var(--line); border-radius: var(--radius-card); overflow: hidden; background: var(--bg); }
-  .head { display: flex; align-items: center; gap: 8px; padding: 12px 14px; border-bottom: 1px solid var(--line); font-weight: 600; }
+  .head { display: flex; align-items: center; gap: 9px; padding: 14px; border-bottom: 1px solid var(--line); font-weight: 600; }
   .head svg { flex: none; color: var(--brand); }
-  .stage { position: relative; }
-  #map { height: 340px; background: var(--surface); }
-  :root[data-theme="dark"] #map .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(0.9) contrast(0.9); }
+  .icon { width: 1em; height: 1em; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  #map { height: 300px; background: var(--surface); }
   .nomap #map { display: none; }
-  .pin { display: inline-flex; align-items: center; gap: 3px; padding: 3px 9px; border-radius: 999px;
-    background: var(--pin); color: var(--pin-fg); border: 1px solid var(--line);
-    font-weight: 600; font-size: 13px; white-space: nowrap; box-shadow: 0 1px 4px rgba(0,0,0,.25); cursor: pointer; }
+  .pin { display: grid; place-items: center; min-width: 32px; height: 32px; padding: 0 9px; border-radius: 999px;
+    background: var(--bg); color: var(--fg); border: 2px solid var(--fg);
+    font: 600 15px/1 inherit; font-family: inherit; box-shadow: 0 1px 4px rgba(0,0,0,.3); cursor: pointer; position: relative; }
+  .pin::after { content: ""; position: absolute; inset: -9px; }
   .pin.on { background: var(--brand); color: var(--brand-fg); border-color: var(--brand); }
-  .leaflet-div-icon { background: none; border: none; }
-  .row { display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory; padding: 10px 12px 12px; }
-  .stage .row { position: absolute; left: 0; right: 0; bottom: 0; z-index: 500; }
-  .nomap .stage .row { position: static; }
-  .place { flex: 0 0 auto; width: min(300px, 82vw); display: flex; gap: 10px; align-items: center; padding: 8px;
-    border-radius: var(--radius-card); border: 1px solid var(--line); background: var(--bg); color: var(--fg);
-    scroll-snap-align: start; cursor: pointer; text-align: left; font: inherit; box-shadow: 0 2px 8px rgba(0,0,0,.18); }
-  .place.on { border-color: var(--brand); box-shadow: 0 0 0 2px var(--brand); }
-  .place:focus-visible, .btn:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
-  .thumb { flex: none; width: 64px; height: 64px; border-radius: var(--radius-inner); background: var(--surface);
-    object-fit: cover; display: grid; place-items: center; font: 600 22px/1 var(--font-serif, "Noto Serif", Georgia, serif); color: var(--muted); }
-  .name { font: 600 16px/1.25 var(--font-serif, "Noto Serif", Georgia, serif); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-  .meta { color: var(--muted); font-size: 13px; margin-top: 2px; }
+  .row { display: flex; gap: 14px; overflow-x: auto; scroll-snap-type: x proximity; padding: 14px; }
+  .place { flex: 0 0 auto; width: min(310px, 84vw); display: flex; flex-direction: column; gap: 9px; padding: 14px;
+    border-radius: var(--radius-card); border: 1px solid var(--line); background: var(--bg); scroll-snap-align: center; }
+  .place.on { border-color: var(--brand); box-shadow: 0 0 0 1px var(--brand); }
+  .pick { flex: 1; display: flex; gap: 14px; align-items: flex-start; padding: 0; border: 0; background: none; color: inherit;
+    font: inherit; text-align: left; cursor: pointer; border-radius: var(--radius-inner); }
+  .pick:focus-visible, .btn:focus-visible, .pin:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+  .body { min-width: 0; flex: 1; }
+  .thumb { flex: none; width: 48px; height: 48px; border-radius: var(--radius-inner); background: var(--surface);
+    object-fit: cover; display: grid; place-items: center; font-weight: 600; color: var(--muted); }
+  .name { font: 600 17px/1.3 var(--font-serif, "Noto Serif", Georgia, serif); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .meta { color: var(--muted); font-size: 14px; }
+  .tier { display: inline-flex; align-items: center; gap: 5px; padding: 2px 9px; margin-top: 7px; border-radius: 999px;
+    font-size: 14px; font-weight: 600; background: var(--surface); color: var(--fg); }
+  .tier[data-t="1"] { background: var(--t1); color: var(--t1-fg); }
+  .tier[data-t="2"] { background: var(--t2); color: var(--t2-fg); }
+  .tier[data-t="3"] { background: var(--t3); color: var(--t3-fg); }
+  .tier[data-t="4"] { background: var(--t4); color: var(--t4-fg); }
   .detail { border-top: 1px solid var(--line); padding: 14px; display: none; }
   .detail.open { display: block; }
-  .detail h3 { margin: 0 0 4px; font: 600 18px/1.25 var(--font-serif, "Noto Serif", Georgia, serif); }
-  .tier { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; text-transform: capitalize; margin: 6px 0; }
-  .tier i { width: 10px; height: 10px; border-radius: 50%; background: var(--muted); display: inline-block; }
-  .tier[data-t="1"] i { background: var(--t1); } .tier[data-t="2"] i { background: var(--t2); }
-  .tier[data-t="3"] i { background: var(--t3); } .tier[data-t="4"] i { background: var(--t4); }
-  .lines { margin: 8px 0 12px; display: grid; gap: 4px; color: var(--muted); }
-  .desc { margin: 0 0 12px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-  .actions { display: flex; flex-wrap: wrap; gap: 8px; }
-  .btn { min-height: 40px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--line); background: var(--bg);
-    color: var(--fg); font: 600 14px/1 inherit; cursor: pointer; }
+  .detail h3 { margin: 0; font: 600 20px/1.3 var(--font-serif, "Noto Serif", Georgia, serif); }
+  .facts { margin: 14px 0; display: grid; gap: 7px; }
+  .facts:empty { display: none; }
+  .facts p { margin: 0; overflow-wrap: anywhere; }
+  .actions { display: flex; flex-wrap: wrap; gap: 9px; }
+  .detail .actions { margin-top: 14px; }
+  .btn { display: inline-flex; align-items: center; gap: 9px; min-height: 45px; padding: 0 17px; border-radius: 999px;
+    border: 1px solid var(--line); background: var(--bg); color: var(--fg); font-weight: 600; font-size: 15px; text-decoration: none; cursor: pointer; }
   .btn.primary { background: var(--brand); color: var(--brand-fg); border-color: var(--brand); }
-  .empty { padding: 18px 14px; color: var(--muted); }
+  .note { padding: 14px; border-top: 1px solid var(--line); overflow-wrap: anywhere; user-select: text; }
+  .note[hidden] { display: none; }
+  .empty { padding: 14px; color: var(--muted); }
 </style>
 </head>
 <body>
+<svg width="0" height="0" hidden>
+  <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 22s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12z"/><circle cx="12" cy="10" r="2.5"/></symbol>
+  <symbol id="i-route" viewBox="0 0 24 24"><path d="M3 11 22 2l-9 19-2-8-8-2z"/></symbol>
+  <symbol id="i-phone" viewBox="0 0 24 24"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3 19.5 19.5 0 0 1-6-6 19.8 19.8 0 0 1-3-8.7A2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8.1 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/></symbol>
+  <symbol id="i-web" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15 15 0 0 1 0 20 15 15 0 0 1 0-20z"/></symbol>
+  <symbol id="i-tier-1" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/></symbol>
+  <symbol id="i-tier-3" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></symbol>
+  <symbol id="i-tier-4" viewBox="0 0 24 24"><circle cx="12" cy="8" r="6"/><path d="M15.5 12.9 17 22l-5-3-5 3 1.5-9.1"/></symbol>
+</svg>
 <div class="card" id="app">
   <div class="head">
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 22s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12z"/><circle cx="12" cy="10" r="2.5"/></svg>
+    <svg class="icon" aria-hidden="true"><use href="#i-pin"/></svg>
     <span id="title">Searching Kweli places…</span>
   </div>
-  <div class="stage"><div id="map"></div><div class="row" id="row" role="list"></div></div>
+  <div id="map" role="region" aria-label="Map of these places"></div>
+  <div class="row" id="row" role="list"></div>
   <div class="detail" id="detail" aria-live="polite"></div>
+  <div class="note" id="note" role="status" hidden></div>
 </div>
-<script src="${LEAFLET}/leaflet.min.js"></script>
 <script>
 (function () {
   "use strict";
   var nextId = 1, pending = {};
   var root = document.documentElement;
-  var places = [], markers = {}, map = null, selected = null;
+  var app = document.getElementById("app");
+  var places = [], markers = {}, map = null, selected = null, theme = "light";
+  var calm = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  // Tier 2 is a checked phone or email, so it wears the phone, as Mzizi's badge does.
+  var TIER_ICONS = { 1: "i-tier-1", 2: "i-phone", 3: "i-tier-3", 4: "i-tier-4" };
 
   function post(msg) { window.parent.postMessage(msg, "*"); }
   function request(method, params) {
@@ -149,48 +192,131 @@ export const PLACES_APP_HTML = `<!doctype html>
     if (text != null) n.textContent = text;
     return n;
   }
-  function stars(r) { return r && r.value ? String(Math.round(r.value * 10) / 10) + " \\u2605" : ""; }
-  function metaLine(p) {
-    var bits = [];
-    if (p.rating && p.rating.value) bits.push(stars(p.rating) + (p.rating.count ? " " + p.rating.count : ""));
-    if (p.type) bits.push(String(p.type).replace(/([a-z])([A-Z])/g, "$1 $2"));
-    if (p.city) bits.push(p.city);
-    return bits.join(" \\u00b7 ");
+  function icon(id) {
+    var ns = "http://www.w3.org/2000/svg";
+    var s = document.createElementNS(ns, "svg"), u = document.createElementNS(ns, "use");
+    s.setAttribute("class", "icon"); s.setAttribute("aria-hidden", "true");
+    u.setAttribute("href", "#" + id); s.appendChild(u);
+    return s;
   }
-  function applyTheme(ctx) {
-    if (!ctx) return;
-    if (ctx.theme) root.setAttribute("data-theme", ctx.theme);
-    var vars = ctx.styles && ctx.styles.variables;
-    if (vars) Object.keys(vars).forEach(function (k) { if (vars[k]) root.style.setProperty(k, vars[k]); });
-  }
-  function openLink(url) { if (url) request("ui/open-link", { url: url }).catch(function () {}); }
 
-  function thumb(p) {
-    if (p.image) {
-      var img = el("img", "thumb");
-      img.alt = ""; img.loading = "lazy"; img.src = p.image;
-      img.onerror = function () { img.replaceWith(letter(p)); };
-      return img;
-    }
-    return letter(p);
+  // ---- what a place says about itself; an unknown part is left out ----
+
+  function kind(p) {
+    if (p.category) return p.category;
+    var t = String(p.type || "").replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase();
+    return t.charAt(0).toUpperCase() + t.slice(1);
   }
-  function letter(p) { return el("div", "thumb", (p.name || "?").charAt(0).toUpperCase()); }
+  function kindLine(p) {
+    var bits = [kind(p)];
+    if (p.rating && p.rating.value)
+      bits.push(Math.round(p.rating.value * 10) / 10 + " \\u2605" + (p.rating.count ? " (" + p.rating.count + ")" : ""));
+    return bits.filter(Boolean).join(" \\u00b7 ");
+  }
+  function whereLine(p) {
+    var where = [p.area, p.country].filter(function (x, i, all) { return x && all.indexOf(x) === i; }).join(", ");
+    return p.areaDistanceKm ? where + " \\u00b7 " + p.areaDistanceKm + " km from the centre" : where;
+  }
+  function tierChip(p) {
+    var t = Number(p.tier) || 0;
+    var chip = el("div", "tier");
+    chip.setAttribute("data-t", String(t));
+    if (TIER_ICONS[t]) chip.appendChild(icon(TIER_ICONS[t]));
+    chip.appendChild(el("span", null, p.tierName || "Unverified"));
+    return chip;
+  }
+  function lines(parent, p) {
+    [kindLine(p), whereLine(p)].forEach(function (t) { if (t) parent.appendChild(el("div", "meta", t)); });
+    parent.appendChild(tierChip(p));
+  }
+
+  // ---- links: the host opens them, because the iframe may not ----
+
+  function say(text) {
+    var n = document.getElementById("note");
+    n.textContent = text || ""; n.hidden = !text;
+  }
+  function link(label, iconId, url, cls) {
+    var a = el("a", "btn" + (cls ? " " + cls : ""));
+    if (iconId) a.appendChild(icon(iconId));
+    a.appendChild(el("span", null, label));
+    a.href = url; a.target = "_blank"; a.rel = "noopener noreferrer";
+    a.onclick = function (ev) {
+      say("");
+      ev.preventDefault();
+      function refused() {
+        say(url.indexOf("tel:") === 0
+          ? "This app can\\u2019t start a call. The number is " + url.slice(4) + "."
+          : "This app didn\\u2019t open the link. You can copy it: " + url);
+      }
+      request("ui/open-link", { url: url }).then(function (r) { if (r && r.isError) refused(); }, refused);
+    };
+    return a;
+  }
+  function web(url) { return /^https?:\\/\\//i.test(String(url || "")) ? String(url) : null; }
+  function addActions(parent, p) {
+    if (p.lat != null && p.lng != null) {
+      var d = link("Directions", "i-route", "${DIRECTIONS_URL}" + p.lat + "," + p.lng);
+      d.setAttribute("aria-label", "Directions to " + p.name);
+      parent.appendChild(d);
+    }
+    var tel = String(p.phone || "").replace(/[^+0-9]/g, "");
+    if (tel) {
+      var c = link("Call", "i-phone", "tel:" + tel);
+      c.setAttribute("aria-label", "Call " + p.name + " on " + p.phone);
+      parent.appendChild(c);
+    }
+    if (web(p.website)) {
+      var w = link("Website", "i-web", web(p.website));
+      w.setAttribute("aria-label", "Website of " + p.name);
+      parent.appendChild(w);
+    }
+  }
+
+  // ---- cards and details ----
+
+  function thumb(p, n) {
+    var number = el("div", "thumb", String(n));
+    number.setAttribute("aria-hidden", "true");
+    if (!web(p.image)) return number;
+    var img = el("img", "thumb");
+    img.alt = ""; img.loading = "lazy"; img.src = p.image;
+    img.onerror = function () { img.replaceWith(number); };
+    return img;
+  }
+  function card(p, i) {
+    var c = el("div", "place"); c.setAttribute("role", "listitem"); c.setAttribute("data-id", p.id);
+    var pick = el("button", "pick"); pick.type = "button"; pick.setAttribute("aria-pressed", "false");
+    pick.appendChild(thumb(p, i + 1));
+    var body = el("div", "body");
+    body.appendChild(el("div", "name", p.name));
+    lines(body, p);
+    pick.appendChild(body);
+    pick.onclick = function () { select(p.id, true); };
+    c.appendChild(pick);
+    var actions = el("div", "actions");
+    addActions(actions, p);
+    if (actions.firstChild) c.appendChild(actions);
+    return c;
+  }
 
   function select(id, pan) {
     selected = id;
+    say("");
     Array.prototype.forEach.call(document.querySelectorAll(".place"), function (c) {
-      c.classList.toggle("on", c.getAttribute("data-id") === id);
+      var on = c.getAttribute("data-id") === id;
+      c.classList.toggle("on", on);
+      c.firstChild.setAttribute("aria-pressed", String(on));
+      if (on) c.scrollIntoView({ behavior: calm ? "auto" : "smooth", inline: "center", block: "nearest" });
     });
     Object.keys(markers).forEach(function (k) {
-      var node = markers[k].getElement && markers[k].getElement();
-      if (node) node.firstChild && node.firstChild.classList.toggle("on", k === id);
-      if (k === id) markers[k].setZIndexOffset(1000); else markers[k].setZIndexOffset(0);
+      var holder = markers[k].getElement();
+      holder.firstChild.classList.toggle("on", k === id);
+      holder.style.zIndex = k === id ? "1" : "";
     });
     var p = places.filter(function (x) { return x.id === id; })[0];
     if (!p) return;
-    if (pan && map && p.lat != null) map.panTo([p.lat, p.lng], { animate: true });
-    var card = document.querySelector('.place[data-id="' + id.replace(/"/g, "") + '"]');
-    if (card && card.scrollIntoView) card.scrollIntoView({ behavior: "smooth", inline: "start", block: "nearest" });
+    if (pan && map && p.lat != null) map.easeTo({ center: [p.lng, p.lat], duration: calm ? 0 : 300 });
     showDetail(p);
   }
 
@@ -199,42 +325,91 @@ export const PLACES_APP_HTML = `<!doctype html>
     d.textContent = "";
     d.classList.add("open");
     d.appendChild(el("h3", null, p.name));
-    d.appendChild(el("div", "meta", metaLine(p)));
-    var tier = el("div", "tier"); tier.setAttribute("data-t", String(p.tier || 0));
-    tier.appendChild(el("i")); tier.appendChild(el("span", null, p.tierLabel || "unverified"));
-    d.appendChild(tier);
-    var lines = el("div", "lines", "Loading details\\u2026");
-    d.appendChild(lines);
+    lines(d, p);
+    var facts = el("div", "facts", "Loading details\\u2026");
+    d.appendChild(facts);
     var actions = el("div", "actions");
-    var open = el("button", "btn primary", "Open in Kweli");
-    open.type = "button"; open.onclick = function () { openLink(p.url); };
-    actions.appendChild(open);
     d.appendChild(actions);
+    function drawActions(full) {
+      actions.textContent = "";
+      actions.appendChild(link("Open in Kweli", null, full.url, "primary"));
+      addActions(actions, full);
+    }
+    drawActions(p);
 
     request("tools/call", { name: "kweli_get_place", arguments: { id: p.id } }).then(function (res) {
       if (selected !== p.id) return;
+      facts.textContent = "";
       var s = res && res.structuredContent;
-      lines.textContent = "";
-      if (!s) { lines.textContent = ""; return; }
-      var addr = s.address ? [s.address.street, s.address.city, s.address.region].filter(Boolean).join(", ") : "";
-      if (addr) lines.appendChild(el("div", null, addr));
-      if (s.description) d.insertBefore(el("p", "desc", s.description), actions);
-      if (s.phone) {
-        var call = el("button", "btn", "Call " + s.phone); call.type = "button";
-        call.onclick = function () { openLink("tel:" + String(s.phone).replace(/[^+0-9]/g, "")); };
-        actions.appendChild(call);
-      }
-      if (s.website) {
-        var web = el("button", "btn", "Website"); web.type = "button";
-        web.onclick = function () { openLink(s.website); };
-        actions.appendChild(web);
-      }
-      if (s.url) p.url = s.url;
-    }).catch(function () { if (selected === p.id) lines.textContent = ""; });
+      if (!s) return;
+      if (s.description) facts.appendChild(el("p", null, s.description));
+      var street = s.address && [s.address.houseNumber, s.address.street].filter(Boolean).join(" ");
+      if (street) facts.appendChild(el("p", null, "Address: " + street));
+      if (s.plusCode) facts.appendChild(el("p", null, "Plus Code: " + s.plusCode));
+      if (s.phone) facts.appendChild(el("p", null, "Phone: " + s.phone));
+      drawActions({ name: p.name, url: s.url || p.url, lat: p.lat, lng: p.lng, phone: s.phone, website: s.website });
+    }).catch(function () { if (selected === p.id) facts.textContent = ""; });
+  }
+
+  // ---- the map ----
+
+  function hideMap() {
+    app.classList.add("nomap");
+    if (map) { try { map.remove(); } catch (e) { /* already gone */ } }
+    map = null; markers = {};
+  }
+  function styleUrl() { return "${NYUCHI_MAPS}/v1/styles/" + theme + ".json"; }
+  function loadMapLibre(then) {
+    var css = el("link"); css.rel = "stylesheet"; css.href = "${MAPLIBRE.css}";
+    css.integrity = "${MAPLIBRE.cssHash}"; css.crossOrigin = "anonymous";
+    var js = el("script"); js.src = "${MAPLIBRE.js}";
+    js.integrity = "${MAPLIBRE.jsHash}"; js.crossOrigin = "anonymous";
+    js.onload = then; js.onerror = hideMap;
+    document.head.appendChild(css); document.head.appendChild(js);
+  }
+  function drawMap(geo) {
+    var gl = window.maplibregl, bounds = new gl.LngLatBounds();
+    geo.forEach(function (p) { bounds.extend([p.lng, p.lat]); });
+    try {
+      map = new gl.Map({
+        container: "map", style: styleUrl(), attributionControl: { compact: false },
+        bounds: bounds, fitBoundsOptions: { padding: 45, maxZoom: 15 }
+      });
+    } catch (e) { hideMap(); return; }
+    map.addControl(new gl.NavigationControl({ showCompass: false }), "top-right");
+    var slow = setTimeout(hideMap, 30000);
+    map.on("load", function () { clearTimeout(slow); });
+    geo.forEach(function (p) {
+      var n = places.indexOf(p) + 1;
+      var pin = el("button", "pin", String(n)); pin.type = "button";
+      pin.title = p.name; pin.setAttribute("aria-label", n + ". " + p.name);
+      pin.onclick = function () { select(p.id, false); };
+      // MapLibre positions the outer element, so the pin keeps its own styles.
+      var holder = el("div"); holder.appendChild(pin);
+      markers[p.id] = new gl.Marker({ element: holder, anchor: "center" }).setLngLat([p.lng, p.lat]).addTo(map);
+    });
+    if (selected) select(selected, true);
+  }
+  // A host whose CSP refuses blob workers would leave the map blank.
+  document.addEventListener("securitypolicyviolation", function (ev) {
+    if (String(ev.blockedURI).indexOf("blob") === 0) hideMap();
+  });
+
+  function applyTheme(ctx) {
+    if (!ctx) return;
+    if (ctx.theme) {
+      root.setAttribute("data-theme", ctx.theme);
+      var next = ctx.theme === "dark" ? "dark" : "light";
+      if (next !== theme) { theme = next; if (map) map.setStyle(styleUrl()); }
+    }
+    var vars = ctx.styles && ctx.styles.variables;
+    if (vars) Object.keys(vars).forEach(function (k) { if (vars[k]) root.style.setProperty(k, vars[k]); });
   }
 
   function render(data) {
     places = (data && data.places) || [];
+    hideMap(); selected = null;
+    document.getElementById("detail").classList.remove("open");
     var title = "Places";
     if (data && data.query && data.city) title = "\\u201c" + data.query + "\\u201d in " + data.city;
     else if (data && data.city) title = "Places in " + data.city;
@@ -244,38 +419,18 @@ export const PLACES_APP_HTML = `<!doctype html>
     var row = document.getElementById("row");
     row.textContent = "";
     if (!places.length) {
-      document.getElementById("app").classList.add("nomap");
       row.appendChild(el("div", "empty", "No places matched that search yet."));
       return;
     }
-    places.forEach(function (p) {
-      var c = el("button", "place"); c.type = "button"; c.setAttribute("role", "listitem");
-      c.setAttribute("data-id", p.id);
-      c.appendChild(thumb(p));
-      var body = el("div"); body.appendChild(el("div", "name", p.name)); body.appendChild(el("div", "meta", metaLine(p)));
-      c.appendChild(body);
-      c.onclick = function () { select(p.id, true); };
-      row.appendChild(c);
-    });
+    places.forEach(function (p, i) { row.appendChild(card(p, i)); });
+    if (places.length === 1) select(places[0].id, false);
 
     var geo = places.filter(function (p) { return p.lat != null && p.lng != null; });
-    if (!window.L || !geo.length) { document.getElementById("app").classList.add("nomap"); return; }
-    map = window.L.map("map", { zoomControl: false, attributionControl: true });
-    window.L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-      maxZoom: 19, attribution: "\\u00a9 OpenStreetMap"
-    }).addTo(map);
-    geo.forEach(function (p) {
-      var label = document.createElement("span");
-      label.className = "pin";
-      label.textContent = p.rating && p.rating.value ? stars(p.rating) : p.name.charAt(0).toUpperCase();
-      var icon = window.L.divIcon({ html: label.outerHTML, className: "", iconSize: null });
-      var m = window.L.marker([p.lat, p.lng], { icon: icon, title: p.name, keyboard: true }).addTo(map);
-      m.on("click", function () { select(p.id, false); });
-      markers[p.id] = m;
-    });
-    var bounds = window.L.latLngBounds(geo.map(function (p) { return [p.lat, p.lng]; }));
-    // Leave room for the card row along the bottom edge.
-    map.fitBounds(bounds, { paddingTopLeft: [30, 30], paddingBottomRight: [30, 110], maxZoom: 15 });
+    if (!geo.length) return;
+    app.classList.remove("nomap");
+    var shown = places;
+    function draw() { if (places === shown) drawMap(geo); }
+    if (window.maplibregl) draw(); else loadMapLibre(draw);
   }
 
   window.addEventListener("message", function (ev) {
@@ -297,11 +452,11 @@ export const PLACES_APP_HTML = `<!doctype html>
     }
   });
 
-  if (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches) root.setAttribute("data-theme", "dark");
+  if (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches) applyTheme({ theme: "dark" });
 
   request("ui/initialize", {
     protocolVersion: "2026-01-26",
-    appInfo: { name: "Kweli places", version: "1.0.0" },
+    appInfo: { name: "Kweli places", version: "2.0.0" },
     appCapabilities: {}
   }).then(function (res) {
     applyTheme(res && res.hostContext);
@@ -310,9 +465,9 @@ export const PLACES_APP_HTML = `<!doctype html>
 
   if (window.ResizeObserver) {
     new ResizeObserver(function () {
-      var r = document.getElementById("app").getBoundingClientRect();
+      var r = app.getBoundingClientRect();
       notify("ui/notifications/size-changed", { width: Math.ceil(r.width), height: Math.ceil(r.height) + 2 });
-    }).observe(document.getElementById("app"));
+    }).observe(app);
   }
 })();
 </script>

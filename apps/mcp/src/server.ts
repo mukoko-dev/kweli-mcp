@@ -50,6 +50,12 @@ import {
   PLACES_APP_MIME,
   PLACES_APP_URI,
 } from "./places-app";
+import {
+  directionsUrl,
+  placeContexts,
+  type PlaceContext,
+  type PlaceRef,
+} from "./place-context";
 
 export const SERVER_NAME = "kweli";
 export const SERVER_VERSION = "1.1.0";
@@ -255,20 +261,42 @@ const pageOutput = (item: z.ZodType) => ({
 const verificationSchema = z.object({
   tier: z.number().int().describe("0 unverified … 4 licensed."),
   label: z.string(),
+  tierName: z.string().describe("The tier in words, e.g. 'Contact verified'."),
   mineral: z.string().nullable(),
 });
+
+const placeContextSchema = {
+  area: z
+    .string()
+    .nullable()
+    .describe("The town, district or province the place is in."),
+  areaDistanceKm: z
+    .number()
+    .int()
+    .nullable()
+    .describe("Kilometres from the centre of `area`, when it is not close by."),
+  country: z.string().nullable(),
+  category: z
+    .string()
+    .nullable()
+    .describe("Kweli's category, e.g. 'Hotels & Stays'."),
+};
 
 const placeRowSchema = z.object({
   id: z.string(),
   name: z.string(),
   type: z.string().nullable(),
   city: z.string().nullable(),
+  ...placeContextSchema,
   rating: z.unknown().nullable(),
   tier: z.number().int(),
   tierLabel: z.string(),
+  tierName: z.string().describe("The tier in words, e.g. 'Contact verified'."),
   lat: z.number().nullable(),
   lng: z.number().nullable(),
   image: z.string().nullable(),
+  phone: z.string().optional(),
+  website: z.string().optional(),
   url: z.string(),
 });
 
@@ -311,14 +339,20 @@ const ENTITY_PROJECTION = {
   "sourceProvenance.legacyId": 1,
 } as const;
 
-interface PlaceDoc {
-  _id: string;
+interface PlaceDoc extends PlaceRef {
   name: string;
-  slug?: string;
   placeType?: string[];
   description?: string;
-  address?: { street?: string; city?: string; region?: string };
+  /** Where Fundi's ingestion writes the description. */
+  content?: { description?: string };
+  address?: {
+    street?: string;
+    houseNumber?: string;
+    city?: string;
+    region?: string;
+  };
   geo?: { type: "Point"; coordinates: [number, number] };
+  plusCode?: string;
   telephone?: string;
   url?: string;
   discovery?: { aggregateRating?: { value: number; count: number } };
@@ -343,6 +377,11 @@ interface EntityDoc {
   };
 }
 
+/**
+ * A place's or organization's own tier. A place never shows its owner's here:
+ * thousands of places share one owner record, and a check of the owner is not
+ * a check of the place.
+ */
 function tierOf(doc: { bundu?: { verificationTier?: number } }): number {
   return Number(doc.bundu?.verificationTier) || 0;
 }
@@ -350,32 +389,37 @@ function tierOf(doc: { bundu?: { verificationTier?: number } }): number {
 function verificationOf(doc: { bundu?: { verificationTier?: number } }) {
   const tier = tierOf(doc);
   const spec = tierSpec(tier);
-  return { tier, label: spec.label, mineral: spec.mineral };
+  return {
+    tier,
+    label: spec.label,
+    tierName: spec.name,
+    mineral: spec.mineral,
+  };
 }
 
 function escapeRegex(s: string): string {
   return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-/** The Kweli web app resolves `/bars/<id>` to a place's canonical URL (a 301). */
-function placeUrl(id: unknown): string {
-  return `https://kweli.mukoko.com/bars/${encodeURIComponent(String(id))}`;
-}
-
-function placeRow(doc: PlaceDoc) {
+function placeRow(doc: PlaceDoc, context: PlaceContext) {
   const tier = tierOf(doc);
+  const { url, ...where } = context;
   return {
     id: String(doc._id),
     name: doc.name,
     type: Array.isArray(doc.placeType) ? (doc.placeType[0] ?? null) : null,
     city: doc.address?.city ?? null,
+    ...where,
     rating: doc.discovery?.aggregateRating ?? null,
     tier,
     tierLabel: tierSpec(tier).label,
+    tierName: tierSpec(tier).name,
     lat: doc.geo?.coordinates?.[1] ?? null,
     lng: doc.geo?.coordinates?.[0] ?? null,
     image: doc.media?.coverImage ?? doc.media?.image?.[0] ?? null,
-    url: placeUrl(doc._id),
+    ...(doc.telephone ? { phone: doc.telephone } : {}),
+    ...(doc.url ? { website: doc.url } : {}),
+    url,
   };
 }
 
@@ -988,7 +1032,8 @@ export function createKweliServer(deps: KweliDeps): McpServer {
       description:
         "Search the Mukoko knowledge graph for places (businesses, parks, schools, NGOs, media, " +
         "government offices, landmarks: every entity type) by name and/or city. Returns compact rows: " +
-        "id, name, type, city, rating, verification tier, coordinates and a Kweli link. Use first; " +
+        "id, name, type, category, area, country, rating, verification tier, coordinates and a Kweli " +
+        "link. Use first; " +
         "then kweli_get_place for one record's full detail. Name matching is a case-insensitive " +
         "substring; city matches from the start. Paginated.",
       inputSchema: z.object({
@@ -1033,7 +1078,9 @@ export function createKweliServer(deps: KweliDeps): McpServer {
         .find(filter, { skip: offset, limit: limit + 1, maxTimeMS })
         .toArray();
       const hasMore = docs.length > limit;
-      const rows = docs.slice(0, limit).map(placeRow);
+      const shown = docs.slice(0, limit);
+      const contexts = await placeContexts(client, shown, maxTimeMS);
+      const rows = shown.map((doc, i) => placeRow(doc, contexts[i]!));
       const body = page(rows, offset, null, hasMore, {
         query: query ?? null,
         city: city ?? null,
@@ -1047,9 +1094,9 @@ export function createKweliServer(deps: KweliDeps): McpServer {
     {
       title: "Get a place",
       description:
-        "Fetch one place by its id or slug: name, type, description, address, coordinates, phone and " +
-        "website when present, rating, verification tier, and the Kweli verification link. Use after " +
-        "kweli_search_places.",
+        "Fetch one place by its id or slug: name, type, category, description, address, area, country, " +
+        "coordinates, Plus Code, directions link, phone and website when present, rating, verification " +
+        "tier, and the Kweli verification link. Use after kweli_search_places.",
       inputSchema: z.object({
         id: idSchema("The place's id or slug, from kweli_search_places."),
       }),
@@ -1059,6 +1106,9 @@ export function createKweliServer(deps: KweliDeps): McpServer {
         type: z.array(z.string()).nullable(),
         description: z.string().nullable(),
         address: looseDoc.nullable(),
+        ...placeContextSchema,
+        plusCode: z.string().nullable(),
+        directionsUrl: z.string().nullable(),
         geo: z.object({ lat: z.number(), lng: z.number() }).nullable(),
         phone: z.string().optional(),
         website: z.string().optional(),
@@ -1080,21 +1130,27 @@ export function createKweliServer(deps: KweliDeps): McpServer {
           `kweli_get_place: no place with id or slug '${id}'. Find it with kweli_search_places first.`,
         );
       }
+      const [context] = await placeContexts(client, [doc], maxTimeMS);
+      const { url, ...where } = context!;
+      const geo = doc.geo?.coordinates
+        ? { lat: doc.geo.coordinates[1], lng: doc.geo.coordinates[0] }
+        : null;
       return jsonResult({
         id: String(doc._id),
         name: doc.name,
         type: doc.placeType ?? null,
-        description: doc.description ?? null,
+        description: doc.description ?? doc.content?.description ?? null,
         address: (doc.address as Record<string, unknown> | undefined) ?? null,
-        geo: doc.geo?.coordinates
-          ? { lat: doc.geo.coordinates[1], lng: doc.geo.coordinates[0] }
-          : null,
+        ...where,
+        plusCode: doc.plusCode ?? null,
+        directionsUrl: geo ? directionsUrl(geo.lat, geo.lng) : null,
+        geo,
         ...(doc.telephone ? { phone: doc.telephone } : {}),
         ...(doc.url ? { website: doc.url } : {}),
         rating: doc.discovery?.aggregateRating ?? null,
         verification: verificationOf(doc),
         verifyUrl: verifyPlaceUrl(String(doc._id)),
-        url: placeUrl(doc._id),
+        url,
       });
     }),
   );
@@ -1175,6 +1231,7 @@ export function createKweliServer(deps: KweliDeps): McpServer {
         name: z.string(),
         tier: z.number().int(),
         label: z.string(),
+        tierName: z.string(),
         mineral: z.string().nullable(),
         verified: z.boolean(),
         verifyUrl: z.string(),

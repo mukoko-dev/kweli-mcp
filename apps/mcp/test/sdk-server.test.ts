@@ -90,6 +90,10 @@ const PLACES = Array.from({ length: 25 }, (_, i) => ({
   geo: { type: "Point", coordinates: [31.05, -17.83] },
   bundu: { verificationTier: i % 5 },
   ownerEntityId: "org-1",
+  primaryCategoryId: "markets",
+  hierarchy: { countryId: "zw" },
+  content: { description: `Market number ${i}` },
+  plusCode: "5GJH52C9+2C",
   isActive: true,
 }));
 
@@ -101,6 +105,7 @@ const DATA = {
       { _id: "ke", name: "Kenya", geoType: "country", isoCode: "KE" },
       { _id: "ng", name: "Nigeria", geoType: "country", isoCode: "NG" },
     ],
+    categories: [{ _id: "markets", name: "Markets", categorySlug: "markets" }],
   },
   entity: {
     entities: [
@@ -242,6 +247,46 @@ describe("Kweli MCP through the SDK client", () => {
     expect(l.next_offset).toBeUndefined();
   });
 
+  it("sends each place's area, category, own tier in words and a working link", async () => {
+    const c = await connect();
+    const found = await c.callTool({
+      name: "kweli_search_places",
+      arguments: { query: "Musika", limit: 5 },
+    });
+    const { places } = found.structuredContent as {
+      places: Record<string, unknown>[];
+    };
+    expect(places[1]).toMatchObject({
+      area: "Harare",
+      country: "Zimbabwe",
+      category: "Markets",
+      tier: 1,
+      tierName: "Community verified",
+      url: "https://kweli.mukoko.com/en/zw/other/markets/musika-1",
+    });
+    // The owner, org-1, is tier 3; its places keep their own tiers.
+    expect(places.map((p) => p.tierName)).toEqual([
+      "Unverified",
+      "Community verified",
+      "Contact verified",
+      "Government verified",
+      "Licensed professional",
+    ]);
+    const one = await c.callTool({
+      name: "kweli_get_place",
+      arguments: { id: "musika-1" },
+    });
+    expect(one.structuredContent).toMatchObject({
+      area: "Harare",
+      category: "Markets",
+      description: "Market number 1",
+      plusCode: "5GJH52C9+2C",
+      directionsUrl:
+        "https://www.google.com/maps/dir/?api=1&destination=-17.83,31.05",
+      verification: { tier: 1, tierName: "Community verified" },
+    });
+  });
+
   it("gets a place, an organization and a verification tier", async () => {
     const c = await connect();
     const place = await c.callTool({
@@ -267,8 +312,10 @@ describe("Kweli MCP through the SDK client", () => {
     });
     expect(v.structuredContent).toMatchObject({
       kind: "place",
+      name: "Musika Market 1",
       tier: 1,
       label: "community",
+      tierName: "Community verified",
       verified: true,
     });
   });

@@ -5,6 +5,17 @@ All notable changes to this repository are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- **The places map card shows what Kweli knows, on Nyuchi Maps.** Search rows
+  and `kweli_get_place` now carry the area, country and category a place points
+  at, its tier in words (`tierName`), its Plus Code and a directions link, and
+  the description Fundi writes to `content.description`. The card shows the
+  place's own Bundu tier, gives directions in one tap, and draws its map with
+  Nyuchi Maps in place of Leaflet and OpenStreetMap's tile servers.
+- **Kweli links open the place's page.** `https://kweli.mukoko.com/bars/<id>`
+  has no locale and answered 404; `url` is now the canonical page.
+
 ### Changed
 
 - **`@cloudflare/workers-oauth-provider` 1.4.** The provider now requires

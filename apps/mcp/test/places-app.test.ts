@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
+import { VERIFICATION_TIERS } from "@kweli-mcp/mongo";
 import {
+  MAPLIBRE,
+  NYUCHI_MAPS,
   PLACES_APP_CSP,
   PLACES_APP_HTML,
   PLACES_APP_MIME,
@@ -16,12 +19,39 @@ describe("places map view", () => {
     expect(PLACES_APP_HTML).toContain("ui/initialize");
   });
 
-  it("declares every external origin it loads in its CSP", () => {
-    const origins = [
-      ...PLACES_APP_HTML.matchAll(/(?:src|href)="(https:\/\/[^/"]+)/g),
-    ].map((m) => m[1]);
-    for (const origin of origins)
-      expect(PLACES_APP_CSP.resourceDomains).toContain(origin);
+  it("draws Nyuchi Maps, not Leaflet or the OpenStreetMap tile servers", () => {
+    expect(PLACES_APP_HTML).toContain(`${NYUCHI_MAPS}/v1/styles/`);
+    const all = PLACES_APP_HTML + JSON.stringify(PLACES_APP_CSP);
+    expect(all).not.toMatch(/leaflet|tile\.openstreetmap/i);
+  });
+
+  it("declares the origins of the map and its library in its CSP", () => {
+    expect(PLACES_APP_CSP.connectDomains).toContain(NYUCHI_MAPS);
+    expect(PLACES_APP_CSP.resourceDomains).toContain(NYUCHI_MAPS);
+    expect(PLACES_APP_CSP.resourceDomains).toContain(MAPLIBRE.origin);
+    for (const url of [MAPLIBRE.js, MAPLIBRE.css]) {
+      expect(new URL(url).origin).toBe(MAPLIBRE.origin);
+      expect(url).toMatch(/maplibre-gl@\d+\.\d+\.\d+\//);
+      expect(PLACES_APP_HTML).toContain(url);
+    }
+    for (const hash of [MAPLIBRE.jsHash, MAPLIBRE.cssHash])
+      expect(PLACES_APP_HTML).toContain(hash);
+  });
+
+  it("has a script that parses", () => {
+    const scripts = [
+      ...PLACES_APP_HTML.matchAll(/<script>([\s\S]*?)<\/script>/g),
+    ];
+    expect(scripts).toHaveLength(1);
+    expect(() => new Function(scripts[0]![1]!)).not.toThrow();
+  });
+
+  it("styles every tier above 0 in light and dark", () => {
+    for (const tier of Object.keys(VERIFICATION_TIERS).map(Number)) {
+      if (tier === 0) continue;
+      expect(PLACES_APP_HTML).toContain(`.tier[data-t="${tier}"]`);
+      expect(PLACES_APP_HTML.split(`--t${tier}-fg: #`)).toHaveLength(3);
+    }
   });
 
   it("never writes community text as HTML", () => {

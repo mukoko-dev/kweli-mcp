@@ -14,6 +14,7 @@ export const DB = {
 export const COLLECTION = {
   places: "places",
   placesGeo: "placesGeo",
+  categories: "categories",
   entities: "entities",
 } as const;
 

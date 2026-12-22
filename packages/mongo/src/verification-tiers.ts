@@ -11,16 +11,19 @@
  */
 
 export interface VerificationTierSpec {
+  /** The tier's code, as `bundu.verificationTier` and the Nyuchi API name it. */
   label: string;
+  /** The tier in words, for people: Mzizi's `mzizi-trust-tier-data` label, in sentence case. */
+  name: string;
   mineral: string | null;
 }
 
 export const VERIFICATION_TIERS: Record<number, VerificationTierSpec> = {
-  0: { label: "unverified", mineral: null },
-  1: { label: "community", mineral: "Terracotta" },
-  2: { label: "otp", mineral: "Cobalt" },
-  3: { label: "government", mineral: "Gold" },
-  4: { label: "licensed", mineral: "Tanzanite" },
+  0: { label: "unverified", name: "Unverified", mineral: null },
+  1: { label: "community", name: "Community verified", mineral: "Terracotta" },
+  2: { label: "otp", name: "Contact verified", mineral: "Cobalt" },
+  3: { label: "government", name: "Government verified", mineral: "Gold" },
+  4: { label: "licensed", name: "Licensed professional", mineral: "Tanzanite" },
 };
 
 // Tier 0 is always present in the literal above — asserted once here so
