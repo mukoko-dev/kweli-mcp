@@ -114,18 +114,17 @@ export const PLACES_APP_HTML = `<!doctype html>
   .pin::after { content: ""; position: absolute; inset: -9px; }
   .pin.on { background: var(--brand); color: var(--brand-fg); border-color: var(--brand); }
   .row { display: flex; gap: 14px; overflow-x: auto; scroll-snap-type: x proximity; padding: 14px; }
-  .place { flex: 0 0 auto; width: min(310px, 84vw); display: flex; flex-direction: column; gap: 9px; padding: 14px;
+  .place { flex: 0 0 auto; width: min(310px, 84vw); padding: 14px;
     border-radius: var(--radius-card); border: 1px solid var(--line); background: var(--bg); scroll-snap-align: center; }
   .place.on { border-color: var(--brand); box-shadow: 0 0 0 1px var(--brand); }
-  .pick { flex: 1; display: flex; gap: 14px; align-items: flex-start; padding: 0; border: 0; background: none; color: inherit;
+  .pick { width: 100%; display: grid; grid-template-columns: 48px minmax(0, 1fr); gap: 14px; align-items: start; padding: 0; border: 0; background: none; color: inherit;
     font: inherit; text-align: left; cursor: pointer; border-radius: var(--radius-inner); }
   .pick:focus-visible, .btn:focus-visible, .pin:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
-  .body { min-width: 0; flex: 1; }
-  .thumb { flex: none; width: 48px; height: 48px; border-radius: var(--radius-inner); background: var(--surface);
+  .thumb { width: 48px; height: 48px; border-radius: var(--radius-inner); background: var(--surface);
     object-fit: cover; display: grid; place-items: center; font-weight: 600; color: var(--muted); }
   .name { font: 600 17px/1.3 var(--font-serif, "Noto Serif", Georgia, serif); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   .meta { color: var(--muted); font-size: 14px; }
-  .tier { display: inline-flex; align-items: center; gap: 5px; padding: 2px 9px; margin-top: 7px; border-radius: 999px;
+  .tier { display: flex; width: fit-content; align-items: center; gap: 5px; padding: 2px 9px; margin-top: 7px; border-radius: 999px;
     font-size: 14px; font-weight: 600; background: var(--surface); color: var(--fg); }
   .tier[data-t="1"] { background: var(--t1); color: var(--t1-fg); }
   .tier[data-t="2"] { background: var(--t2); color: var(--t2-fg); }
@@ -138,7 +137,7 @@ export const PLACES_APP_HTML = `<!doctype html>
   .facts:empty { display: none; }
   .facts p { margin: 0; overflow-wrap: anywhere; }
   .actions { display: flex; flex-wrap: wrap; gap: 9px; }
-  .detail .actions { margin-top: 14px; }
+  .place .actions, .detail .actions { margin-top: 14px; }
   .btn { display: inline-flex; align-items: center; gap: 9px; min-height: 45px; padding: 0 17px; border-radius: 999px;
     border: 1px solid var(--line); background: var(--bg); color: var(--fg); font-weight: 600; font-size: 15px; text-decoration: none; cursor: pointer; }
   .btn.primary { background: var(--brand); color: var(--brand-fg); border-color: var(--brand); }
@@ -288,7 +287,7 @@ export const PLACES_APP_HTML = `<!doctype html>
     var c = el("div", "place"); c.setAttribute("role", "listitem"); c.setAttribute("data-id", p.id);
     var pick = el("button", "pick"); pick.type = "button"; pick.setAttribute("aria-pressed", "false");
     pick.appendChild(thumb(p, i + 1));
-    var body = el("div", "body");
+    var body = el("div");
     body.appendChild(el("div", "name", p.name));
     lines(body, p);
     pick.appendChild(body);
