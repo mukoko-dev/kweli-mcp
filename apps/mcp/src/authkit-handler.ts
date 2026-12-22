@@ -253,8 +253,14 @@ app.post("/authorize", async (c) => {
 app.get("/callback", async (c) => {
   const errorParam = c.req.query("error");
   if (errorParam) {
-    const desc = c.req.query("error_description") || "Authorization failed";
-    return c.text(`Authorization denied: ${desc}`, 400);
+    // WorkOS often sends a code and no description (`invalid_scope` when the
+    // app is not allowed WORKOS_REQUIRED_PERMISSION), so always show the code.
+    const desc = c.req.query("error_description");
+    console.error("WorkOS refused the sign-in:", errorParam, desc ?? "");
+    return c.text(
+      `Authorization denied: ${desc ? `${desc} (${errorParam})` : errorParam}`,
+      400,
+    );
   }
 
   const stateFromQuery = new URL(c.req.url).searchParams.get("state");

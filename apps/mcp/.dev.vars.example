@@ -47,4 +47,6 @@ WORKOS_REQUIRED_PERMISSION="mongodb:access"
 MCP_BASE_PATH="/mcp"
 
 COOKIE_ENCRYPTION_KEY="a-32-byte-random-string"
+# Local development only. A deployment reads the graph through the Secrets Store
+# binding MUKOKO_MONGODB_RW_URI in wrangler.jsonc (see src/graph-uri.ts).
 MONGODB_URI="mongodb+srv://user:pass@cluster.example.mongodb.net/?retryWrites=true&w=majority"

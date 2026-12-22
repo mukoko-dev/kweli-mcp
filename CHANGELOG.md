@@ -65,6 +65,14 @@ All notable changes to this repository are documented here. The format follows
 
 ### Fixed
 
+- **The Kweli MCP can read the graph again.** The deployed worker had no
+  MongoDB connection, so every place, organization and geography read failed.
+  It now reads the connection string from the account Secrets Store
+  (`MUKOKO_MONGODB_RW_URI`), a stopgap until the shared Kweli Workers serve
+  these reads (`apps/mcp/src/graph-uri.ts`).
+- **A refused sign-in names its reason.** The callback page shows and logs the
+  WorkOS error code (for example `invalid_scope`) instead of only
+  "Authorization failed".
 - **The verification ladder has five tiers, not four.** `get_verification`'s
   description said "the 4-tier Mukoko ladder" while listing tiers 0 to 4;
   `clampTier` in `@kweli-mcp/mongo` clamps to 0–4 and `VERIFICATION_TIERS` has

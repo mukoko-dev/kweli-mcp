@@ -37,7 +37,13 @@ declare global {
     // completeAuthorization, …), not the provider itself.
     OAUTH_PROVIDER: OAuthHelpers;
 
-    MONGODB_URI: string;
+    /**
+     * The graph's connection string, from the account Secrets Store
+     * (wrangler.jsonc). Read it through `graphUri` (graph-uri.ts).
+     */
+    MUKOKO_MONGODB_RW_URI?: { get(): Promise<string> };
+    /** Local development only (.dev.vars); a deployment uses the binding above. */
+    MONGODB_URI?: string;
     COOKIE_ENCRYPTION_KEY: string;
 
     // Mount point (see paths.ts). Defaults to `/mcp`, which is where the
