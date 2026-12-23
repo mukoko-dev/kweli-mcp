@@ -52,6 +52,7 @@ import {
   PLACES_APP_URI,
 } from "./places-app";
 import {
+  cityFilter,
   directionsUrl,
   placeContexts,
   type PlaceContext,
@@ -1090,7 +1091,8 @@ export function createKweliServer(deps: KweliDeps): McpServer {
         "id, name, type, category, area, country, rating, verification tier, coordinates, the linked " +
         "organization and next events where there are any, and a Kweli link. Use first; " +
         "then kweli_get_place for one record's full detail. Name matching is a case-insensitive " +
-        "substring; city matches from the start. Paginated.",
+        "substring. City matches from the start: the city in the place's address or, when it has none, " +
+        "the town, district or province it is in. Paginated.",
       inputSchema: z.object({
         query: z
           .string()
@@ -1123,10 +1125,14 @@ export function createKweliServer(deps: KweliDeps): McpServer {
       const filter: Record<string, unknown> = { isActive: { $ne: false } };
       if (query) filter.name = { $regex: escapeRegex(query), $options: "i" };
       if (city)
-        filter["address.city"] = {
-          $regex: `^${escapeRegex(city)}`,
-          $options: "i",
-        };
+        Object.assign(
+          filter,
+          await cityFilter(
+            client,
+            { $regex: `^${escapeRegex(city)}`, $options: "i" },
+            maxTimeMS,
+          ),
+        );
       const docs = await client
         .db(DB.places)
         .collection<PlaceDoc>(COLLECTION.places)
