@@ -34,6 +34,10 @@ All notable changes to this repository are documented here. The format follows
 - **Reads open one database connection per server, up front.** A request used
   to open more as it went, up to five a server, and each made its read wait
   for a new sign-in to the database.
+- **The places card is more compact.** The map is smaller and the place cards
+  lie over its lower part. What a card leaves out opens underneath when it is
+  selected, and closes when it is selected again. Directions and Call are icon
+  buttons on the card; the website moves to the details.
 - **Tools are renamed with a `kweli_` prefix** (`kweli_search_places`,
   `kweli_get_place`, …). `task_status` and `task_records` become
   `kweli_get_task_status` and `kweli_get_task_records`. Every old name,

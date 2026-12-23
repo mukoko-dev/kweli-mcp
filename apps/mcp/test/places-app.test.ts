@@ -54,6 +54,21 @@ describe("places map view", () => {
     }
   });
 
+  it("lays the cards over the map and the details underneath", () => {
+    const at = (part: string) => PLACES_APP_HTML.indexOf(part);
+    const stage = PLACES_APP_HTML.slice(
+      at('<div class="stage">'),
+      at('<div class="detail"'),
+    );
+    expect(stage).toContain('id="map"');
+    expect(stage).toContain('id="row"');
+    // The credit and the pins stay clear of the cards.
+    expect(PLACES_APP_HTML).toContain(
+      'new gl.AttributionControl({ compact: false }), "top-left"',
+    );
+    expect(PLACES_APP_HTML).toContain("bottom: cardsHeight() + ");
+  });
+
   it("names who runs a place and lists its events", () => {
     for (const part of ["Run by ", "Coming up here", "p.events", "s.events"])
       expect(PLACES_APP_HTML).toContain(part);
