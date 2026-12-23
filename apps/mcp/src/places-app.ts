@@ -118,6 +118,8 @@ export const PLACES_APP_HTML = `<!doctype html>
   #map { position: absolute; inset: 0; z-index: 0; background: var(--surface); }
   .nomap .stage { padding-top: 0; }
   .nomap #map { display: none; }
+  #map .maplibregl-ctrl-attrib { background: var(--bg); color: var(--muted); }
+  #map .maplibregl-ctrl-attrib a { color: inherit; }
   @media (pointer: coarse) { #map .maplibregl-ctrl-group button { width: 45px; height: 45px; } }
   .pin { display: grid; place-items: center; min-width: 32px; height: 32px; padding: 0 9px; border-radius: 999px;
     background: var(--bg); color: var(--fg); border: 2px solid var(--fg);
@@ -133,10 +135,11 @@ export const PLACES_APP_HTML = `<!doctype html>
   .place:only-child { flex: 1 1 auto; max-width: 420px; }
   #app:not(.nomap) .place { box-shadow: 0 1px 4px rgba(0,0,0,.3); }
   .place.on, #app .place.on { border-color: var(--brand); box-shadow: 0 0 0 1px var(--brand); }
-  .pick { width: 100%; min-height: 45px; display: flex; gap: 9px; align-items: flex-start; padding: 0; border: 0; background: none; color: inherit;
+  .pick { width: 100%; min-height: 45px; display: block; padding: 0; border: 0; background: none; color: inherit;
     font: inherit; text-align: left; cursor: pointer; border-radius: var(--radius-inner); }
   .pick:focus-visible, .btn:focus-visible, .tap:focus-visible, .event:focus-visible, .pin:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
-  .pick > .text { flex: 1 1 0; min-width: 0; }
+  .top { display: flex; gap: 9px; align-items: flex-start; }
+  .top .name { flex: 1 1 0; min-width: 0; }
   .num { flex: none; min-width: 22px; height: 22px; padding: 0 5px; border-radius: 999px; background: var(--surface); color: var(--fg);
     font-size: 14px; font-weight: 600; line-height: 22px; text-align: center; }
   .place.on .num { background: var(--brand); color: var(--brand-fg); }
@@ -144,10 +147,8 @@ export const PLACES_APP_HTML = `<!doctype html>
   .more { margin-top: 3px; color: var(--muted); }
   .place.on .more { transform: rotate(180deg); }
   .name { font: 600 17px/1.3 var(--font-serif, "Noto Serif", Georgia, serif); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-  /* The open card gives its name in full. */
-  .place.on .name { display: block; }
   .meta { color: var(--muted); font-size: 14px; }
-  .place .meta { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .place .meta { margin-top: 2px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   .foot { display: flex; align-items: center; justify-content: space-between; gap: 9px; margin-top: auto; }
   .taps { display: flex; gap: 9px; }
   /* Drawn at 36px; the pseudo-element makes the 45px that a finger needs. */
@@ -162,6 +163,7 @@ export const PLACES_APP_HTML = `<!doctype html>
   .tier[data-t="4"] { background: var(--t4); color: var(--t4-fg); }
   .detail { border-top: 1px solid var(--line); padding: 14px; display: none; }
   .detail.open { display: block; }
+  .full { margin-bottom: 7px; font: 600 17px/1.3 var(--font-serif, "Noto Serif", Georgia, serif); }
   .facts { margin-bottom: 14px; display: grid; gap: 7px; }
   .facts:empty { display: none; }
   .facts p { margin: 0; overflow-wrap: anywhere; }
@@ -344,23 +346,23 @@ export const PLACES_APP_HTML = `<!doctype html>
     pick.setAttribute("aria-expanded", "false"); pick.setAttribute("aria-controls", "detail");
     var number = el("span", "num", String(i + 1));
     number.setAttribute("aria-hidden", "true");
-    pick.appendChild(number);
-    var body = el("div", "text");
-    body.appendChild(el("div", "name", p.name));
-    var about = [kindLine(p), whereLine(p)].filter(Boolean).join(" \\u00b7 ");
-    if (about) body.appendChild(el("div", "meta", about));
-    var next = p.events && p.events[0];
-    if (next) body.appendChild(el("div", "meta", "Next: " + next.name + ", " + when(next)));
-    pick.appendChild(body);
+    var top = el("div", "top");
+    top.appendChild(number);
+    top.appendChild(el("div", "name", p.name));
     if (web(p.image)) {
       var img = el("img", "thumb");
       img.alt = ""; img.loading = "lazy"; img.src = p.image;
       img.onerror = function () { img.remove(); };
-      pick.appendChild(img);
+      top.appendChild(img);
     }
     var more = icon("i-more");
     more.setAttribute("class", "icon more");
-    pick.appendChild(more);
+    top.appendChild(more);
+    pick.appendChild(top);
+    var about = [kindLine(p), whereLine(p)].filter(Boolean).join(" \\u00b7 ");
+    if (about) pick.appendChild(el("div", "meta", about));
+    var next = p.events && p.events[0];
+    if (next) pick.appendChild(el("div", "meta", "Next: " + next.name + ", " + when(next)));
     pick.onclick = function () { if (selected === p.id) close(); else select(p.id, true); };
     c.appendChild(pick);
     var foot = el("div", "foot"), taps = el("div", "taps");
@@ -405,6 +407,9 @@ export const PLACES_APP_HTML = `<!doctype html>
     d.textContent = "";
     d.classList.add("open");
     d.setAttribute("aria-label", "More about " + p.name);
+    // A long name is cut on its card, so it is given in full here.
+    var name = document.querySelector(".place.on .name");
+    if (name && name.scrollHeight > name.clientHeight + 1) d.appendChild(el("div", "full", p.name));
     var facts = el("div", "facts", "Loading details\\u2026");
     d.appendChild(facts);
     var on = el("div");
@@ -464,7 +469,7 @@ export const PLACES_APP_HTML = `<!doctype html>
       map = new gl.Map({
         container: "map", style: styleUrl(), attributionControl: false,
         // Clear of the credit above, the zoom buttons on the right and the cards below.
-        bounds: bounds, fitBoundsOptions: { padding: { top: 45, right: 72, bottom: cardsHeight() + 27, left: 27 }, maxZoom: 15 }
+        bounds: bounds, fitBoundsOptions: { padding: { top: 40, right: 72, bottom: cardsHeight() + 22, left: 27 }, maxZoom: 15 }
       });
     } catch (e) { hideMap(); return; }
     map.addControl(new gl.NavigationControl({ showCompass: false }), "top-right");

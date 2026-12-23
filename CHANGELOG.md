@@ -31,6 +31,10 @@ All notable changes to this repository are documented here. The format follows
 - **A city search finds places that have no city of their own.** Most have
   none, so `kweli_search_places` with a city now also matches the town,
   district or province a place is in, which is the area it already shows.
+- **The places card is more compact.** The map is smaller and the place cards
+  lie over its lower part. What a card leaves out opens underneath when it is
+  selected, and closes when it is selected again. Directions and Call are icon
+  buttons on the card; the website moves to the details.
 - **Tools are renamed with a `kweli_` prefix** (`kweli_search_places`,
   `kweli_get_place`, …). `task_status` and `task_records` become
   `kweli_get_task_status` and `kweli_get_task_records`. Every old name,
