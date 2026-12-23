@@ -44,6 +44,7 @@ import {
 } from "@kweli-mcp/shared";
 import { overpassLookup, resolveHierarchy } from "@kweli-mcp/skills";
 import type { Tracer } from "@kweli-mcp/telemetry";
+import { KWELI_HELP, KWELI_ICONS, KWELI_SITE } from "./links";
 import {
   PLACES_APP_CSP,
   PLACES_APP_HTML,
@@ -444,16 +445,17 @@ export function createKweliServer(deps: KweliDeps): McpServer {
         "Places (every entity type), the organizations that operate them, the trust ladder that " +
         "travels with both, and place generation (bulk region seeding and single-named-place " +
         "requests).",
-      websiteUrl: "https://kweli.mukoko.com",
-      icons: [
-        {
-          src: "https://kweli.mukoko.com/mcp/icon.svg",
-          mimeType: "image/svg+xml",
-          sizes: ["any"],
-        },
-      ],
+      websiteUrl: KWELI_SITE,
+      icons: KWELI_ICONS,
     },
     {
+      // One server per request, so nothing can ever announce a changed list.
+      // Said out loud because the SDK otherwise advertises that it can, and
+      // clients then hold a `subscriptions/listen` stream open for nothing.
+      capabilities: {
+        tools: { listChanged: false },
+        resources: { listChanged: false },
+      },
       instructions:
         "Kweli is Mukoko's trust graph for Africa: places, the organizations that operate them, and " +
         "their verification tier (0 unverified … 4 licensed). Start with kweli_search_places, then " +
@@ -461,7 +463,8 @@ export function createKweliServer(deps: KweliDeps): McpServer {
         "reads and kweli_compute_pluscode are open; every other tool needs sign-in. Generation tools " +
         "(kweli_seed_region, kweli_seed_admin_bulk, kweli_request_place) enqueue real ingestion work: " +
         "use them only when a place is genuinely missing, then follow the returned task id with " +
-        "kweli_get_task_status and kweli_get_task_records.",
+        "kweli_get_task_status and kweli_get_task_records. For help, or to report a wrong or missing " +
+        `place, people can use ${KWELI_HELP}.`,
     },
   );
 

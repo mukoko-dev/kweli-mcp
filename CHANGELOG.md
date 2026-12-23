@@ -23,6 +23,11 @@ All notable changes to this repository are documented here. The format follows
   well as 2025-era ones. The `v2` migration in `wrangler.jsonc` deletes the
   class; it held session state only. Mongo is now one client per request,
   closed when the request ends.
+- **The connector says who it is.** It carries Kweli's own icon (PNG first, as
+  the MCP specification asks of clients) in place of a generic one, and names
+  the help, privacy and terms pages in its instructions, its sign-in metadata
+  and its web page. The consent page says what signing in allows; it used to
+  ask to "manage MongoDB".
 - **Tools are renamed with a `kweli_` prefix** (`kweli_search_places`,
   `kweli_get_place`, …). `task_status` and `task_records` become
   `kweli_get_task_status` and `kweli_get_task_records`. Every old name,
@@ -80,6 +85,17 @@ All notable changes to this repository are documented here. The format follows
   these reads (`apps/mcp/src/graph-uri.ts`).
 - **Searches read from the database's replicas.** On the busy primary a search
   took 4 to 8 seconds, and one with few matches hit the 10 second limit.
+- **Signing in from Claude completes.** The sign-in sent the person back with
+  the issuer `https://kweli.mukoko.com`, while the metadata names
+  `https://kweli.mukoko.com/mcp`. A client that compares the two (RFC 9207)
+  dropped the code and never asked for a token. Both now name the mount.
+- **A sign-in survives a page that loads twice.** The iPhone in-app browser can
+  drop the callback and repeat it. The first load spent the sign-in, so the
+  second answered "Invalid or expired PKCE state". Loading the callback now
+  spends nothing, and one POST from it finishes the sign-in.
+- **A client that listens for changes is answered at once.** The server never
+  announces changed lists but advertised that it could, so Claude held
+  requests open for four minutes each until it gave up on them.
 - **A refused sign-in names its reason.** The callback page shows and logs the
   WorkOS error code (for example `invalid_scope`) instead of only
   "Authorization failed".

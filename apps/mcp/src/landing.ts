@@ -1,13 +1,16 @@
 // Minimal landing page served at the mount root. The MCP surface itself is the
-// mount point exactly (`https://kweli.mukoko.com/mcp`), behind the WorkOS gate;
-// this is just a human-facing marker.
+// mount point exactly (`https://kweli.mukoko.com/mcp`); this is what a person
+// who opens it in a browser sees.
+import { KWELI_HELP, KWELI_PRIVACY, KWELI_TERMS } from "./links";
+
 export function landingHtml(endpointPath = "/mcp"): string {
   return `<!doctype html>
 <html lang="en">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Kweli MCP</title>
+    <title>Mukoko Kweli for AI assistants</title>
+    <link rel="icon" href="${endpointPath}/icon.svg" type="image/svg+xml" />
     <style>
       :root { color-scheme: light dark; }
       body { font: 16px/1.6 system-ui, sans-serif; max-width: 42rem; margin: 4rem auto; padding: 0 1.25rem; }
@@ -16,13 +19,16 @@ export function landingHtml(endpointPath = "/mcp"): string {
     </style>
   </head>
   <body>
-    <h1>Kweli MCP</h1>
-    <p>Mukoko Kweli's agent-facing MCP — the trust graph (places, organizations,
-      verification) and place generation (bulk region seeding, single named-place
-      requests) in one server. Generation tools hand the work to Fundi Places, the
-      workflow every Mukoko app reaches through the servers API.</p>
-    <p>The Model Context Protocol endpoint is at <code>${endpointPath}</code>, gated by
-      WorkOS AuthKit — sign-in required, no organization restriction.</p>
+    <h1>Mukoko Kweli</h1>
+    <p>Look up places and organizations across Africa, and how far each one is
+      verified, from Claude or any assistant that speaks the Model Context
+      Protocol.</p>
+    <p>Add <code>${endpointPath}</code> on this site as a connector. Searching
+      needs no account. Adding missing places, and checking on them, asks you to
+      sign in with Mukoko.</p>
+    <p><a href="${KWELI_HELP}">Help</a> ·
+      <a href="${KWELI_PRIVACY}">Privacy</a> ·
+      <a href="${KWELI_TERMS}">Terms</a></p>
     <p class="muted">© Nyuchi Web Services</p>
   </body>
 </html>`;

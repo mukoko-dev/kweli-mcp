@@ -8,16 +8,20 @@ import * as jose from "jose";
 import { type CallbackClaims, verifyCallbackTokens } from "./callback-tokens";
 import { iconSvg } from "./icon";
 import { landingHtml } from "./landing";
+import { KWELI_ICONS } from "./links";
 import { mcpBasePath } from "./paths";
 import type { Props } from "./props";
+import { canonicalResource } from "./public-gate";
 import {
   addApprovedClient,
   bindStateToSession,
+  consumeOAuthState,
   createOAuthState,
   generateCSRFProtection,
   isClientApproved,
   OAuthError,
   renderApprovalDialog,
+  renderCallbackContinue,
   validateCSRFToken,
   validateOAuthState,
 } from "./workers-oauth-utils";
@@ -165,7 +169,7 @@ function serveIcon() {
 }
 app.get("/favicon.ico", () => serveIcon());
 app.get("/icon.svg", () => serveIcon());
-app.get("/icon.png", () => serveIcon());
+app.get("/icon.png", (c) => c.redirect(KWELI_ICONS[0]!.src));
 
 app.get("/authorize", async (c) => {
   const oauthReqInfo = await c.env.OAUTH_PROVIDER.parseAuthRequest(c.req.raw);
@@ -194,9 +198,9 @@ app.get("/authorize", async (c) => {
     csrfToken,
     server: {
       description:
-        "Authenticated MCP for agentic place ingestion. WorkOS verifies your identity before the MCP client gets access.",
+        "Places, organizations and their verification across Africa. You sign in with your Mukoko account.",
       logo: new URL(`${mcpBasePath(c.env)}/icon.svg`, c.req.url).href,
-      name: "Kweli MCP",
+      name: "Mukoko Kweli",
     },
     setCookie,
     state: { oauthReqInfo },
@@ -263,22 +267,42 @@ app.get("/callback", async (c) => {
     );
   }
 
-  const stateFromQuery = new URL(c.req.url).searchParams.get("state");
-  if (!stateFromQuery) {
+  const state = c.req.query("state");
+  if (!state) return c.text("Missing state parameter", 400);
+  const code = c.req.query("code");
+  if (!code) return c.text("Missing authorization code", 400);
+
+  // Finishing the sign-in spends single-use values, and a GET can arrive
+  // twice: the iPhone in-app browser drops this navigation and repeats it.
+  // So the GET spends nothing and hands over to one POST.
+  return renderCallbackContinue(new URL(c.req.url).pathname, { code, state });
+});
+
+/** Shown when a sign-in can only be started again, never repaired. */
+export const SIGN_IN_EXPIRED =
+  "This sign-in has expired or was already used. Go back to Claude and connect Mukoko Kweli again.";
+
+app.post("/callback", async (c) => {
+  const form = await c.req.raw.formData();
+  const state = form.get("state");
+  const code = form.get("code");
+  if (typeof state !== "string" || !state) {
     return c.text("Missing state parameter", 400);
   }
+  if (typeof code !== "string" || !code) {
+    return c.text("Missing authorization code", 400);
+  }
 
-  // Retrieve and immediately delete the PKCE verifier (single-use)
-  const codeVerifier = await c.env.OAUTH_KV.get(`oauth:pkce:${stateFromQuery}`);
-  await c.env.OAUTH_KV.delete(`oauth:pkce:${stateFromQuery}`);
+  const codeVerifier = await c.env.OAUTH_KV.get(`oauth:pkce:${state}`);
   if (!codeVerifier) {
-    return c.text("Invalid or expired PKCE state", 400);
+    console.error("sign-in callback: no PKCE verifier for this state");
+    return c.text(SIGN_IN_EXPIRED, 400);
   }
 
   let oauthReqInfo: AuthRequest;
   let clearSessionCookie: string;
   try {
-    const result = await validateOAuthState(c.req.raw, c.env.OAUTH_KV);
+    const result = await validateOAuthState(c.req.raw, state, c.env.OAUTH_KV);
     oauthReqInfo = result.oauthReqInfo;
     clearSessionCookie = result.clearCookie;
   } catch (error: unknown) {
@@ -288,11 +312,6 @@ app.get("/callback", async (c) => {
 
   if (!oauthReqInfo.clientId) {
     return c.text("Invalid OAuth request data", 400);
-  }
-
-  const code = c.req.query("code");
-  if (!code) {
-    return c.text("Missing authorization code", 400);
   }
 
   // Must be byte-identical to the one sent to /authorize, or WorkOS rejects
@@ -313,7 +332,7 @@ app.get("/callback", async (c) => {
 
   if (!tokenRes.ok) {
     console.error("WorkOS token exchange error:", await tokenRes.text());
-    return c.text("Failed to exchange authorization code", 400);
+    return c.text(SIGN_IN_EXPIRED, 400);
   }
 
   const tokens = (await tokenRes.json()) as {
@@ -404,7 +423,13 @@ app.get("/callback", async (c) => {
   }
 
   const { redirectTo } = await c.env.OAUTH_PROVIDER.completeAuthorization({
-    request: oauthReqInfo,
+    // RFC 9207: the redirect's `iss` must equal the issuer in the metadata,
+    // which index.ts publishes as the mount. The library only knows the origin,
+    // and a client that sees two issuers drops the code without a word.
+    request: {
+      ...oauthReqInfo,
+      issuer: canonicalResource(new URL(c.req.url).origin, mcpBasePath(c.env)),
+    },
     userId,
     metadata: {},
     scope: permissions,
@@ -417,6 +442,8 @@ app.get("/callback", async (c) => {
       user: { id: userId, email: userEmail, name: userName },
     } satisfies Props,
   });
+
+  await consumeOAuthState(state, c.env.OAUTH_KV);
 
   const headers = new Headers({ Location: redirectTo });
   if (clearSessionCookie) {
