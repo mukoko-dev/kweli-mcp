@@ -98,7 +98,7 @@ enqueue real work on the agents.
 
 | Tool                     | What it does                            |
 | ------------------------ | --------------------------------------- |
-| `kweli_search_places`    | Search by name or city                  |
+| `kweli_search_places`    | Search by name, city or area            |
 | `kweli_get_place`        | One place by id or slug                 |
 | `kweli_get_organization` | An organization's public trust profile  |
 | `kweli_get_verification` | The tier for a place or an organization |
