@@ -140,6 +140,10 @@ function areaOf(
  * province of that name, the area {@link areaOf} shows for them. Most places
  * have no city of their own (24,196 of 28,712 on 2026-12-23).
  *
+ * A place more than MAX_TOWN_KM from its town is still found by that town,
+ * although areaOf then names the province instead, or nothing without one (8
+ * places on that date).
+ *
  * One small read finds the areas. If it fails, the search still runs on the
  * address alone.
  */
