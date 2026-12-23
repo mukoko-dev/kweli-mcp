@@ -135,6 +135,53 @@ function areaOf(
 }
 
 /**
+ * The filter for "in this city": the places whose own address names it, and
+ * the places that name no city but are filed under a town, district or
+ * province of that name, the area {@link areaOf} shows for them. Most places
+ * have no city of their own (24,196 of 28,712 on 2026-12-23).
+ *
+ * One small read finds the areas. If it fails, the search still runs on the
+ * address alone.
+ */
+export async function cityFilter(
+  client: MongoClient,
+  name: { $regex: string; $options: string },
+  maxTimeMS: number,
+): Promise<Record<string, unknown>> {
+  const named = { "address.city": name };
+  let areas: GeoDoc[] = [];
+  try {
+    areas = await client
+      .db(DB.places)
+      .collection<GeoDoc>(COLLECTION.placesGeo)
+      .find(
+        { name, geoType: { $nin: ["continent", "country"] } },
+        { projection: { geoType: 1 }, maxTimeMS },
+      )
+      .toArray();
+  } catch (error) {
+    console.error("[kweli-mcp] city lookup failed:", error);
+  }
+  if (areas.length === 0) return named;
+  const noCity = { "address.city": { $in: [null, ""] } };
+  const provinces = areas.filter((a) => a.geoType === "province");
+  return {
+    $or: [
+      named,
+      {
+        ...noCity,
+        "hierarchy.containedInPlaceId": { $in: areas.map((a) => a._id) },
+      },
+      {
+        ...noCity,
+        "hierarchy.containedInPlaceId": null,
+        "hierarchy.provinceId": { $in: provinces.map((a) => a._id) },
+      },
+    ],
+  };
+}
+
+/**
  * The place's canonical page: `/en/{country}/{province}/{category}/{slug}`,
  * the rules of `lib/urls.ts` in mukoko-dev/kweli (`other` and `places` stand
  * in for a missing province and category). Without a country or slug it is

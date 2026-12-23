@@ -28,6 +28,9 @@ All notable changes to this repository are documented here. The format follows
   the help, privacy and terms pages in its instructions, its sign-in metadata
   and its web page. The consent page says what signing in allows; it used to
   ask to "manage MongoDB".
+- **A city search finds places that have no city of their own.** Most have
+  none, so `kweli_search_places` with a city now also matches the town,
+  district or province a place is in, which is the area it already shows.
 - **Tools are renamed with a `kweli_` prefix** (`kweli_search_places`,
   `kweli_get_place`, …). `task_status` and `task_records` become
   `kweli_get_task_status` and `kweli_get_task_records`. Every old name,

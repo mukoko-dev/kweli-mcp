@@ -25,12 +25,19 @@ type Doc = Record<string, unknown>;
 
 function matches(doc: Doc, filter: Doc): boolean {
   for (const [key, cond] of Object.entries(filter)) {
-    const value = key
-      .split(".")
-      .reduce<unknown>((v, k) => (v as Doc | undefined)?.[k], doc);
+    if (key === "$or") {
+      if (!(cond as Doc[]).some((f) => matches(doc, f))) return false;
+      continue;
+    }
+    // As in MongoDB, a missing field equals null.
+    const value =
+      key
+        .split(".")
+        .reduce<unknown>((v, k) => (v as Doc | undefined)?.[k], doc) ?? null;
     if (cond && typeof cond === "object" && !Array.isArray(cond)) {
       const c = cond as Doc;
       if ("$in" in c && !(c.$in as unknown[]).includes(value)) return false;
+      if ("$nin" in c && (c.$nin as unknown[]).includes(value)) return false;
       if ("$ne" in c && value === c.$ne) return false;
       if (
         "$regex" in c &&
@@ -262,6 +269,59 @@ describe("Kweli MCP through the SDK client", () => {
     expect(l.items).toHaveLength(5);
     expect(l.has_more).toBe(false);
     expect(l.next_offset).toBeUndefined();
+  });
+
+  it("finds a place with no city by the town, district or province it is in", async () => {
+    const at = (_id: string, more: Doc) => ({ _id, name: _id, ...more });
+    const h = createKweliMcpHandler({
+      mongo: async () =>
+        fakeMongo({
+          places: {
+            places: [
+              at("own-city", { address: { city: "Harare" } }),
+              at("in-town", { hierarchy: { containedInPlaceId: "hre" } }),
+              at("empty-city", {
+                address: { city: "" },
+                hierarchy: { containedInPlaceId: "hre" },
+              }),
+              at("in-province", { hierarchy: { provinceId: "hre-prov" } }),
+              // Each of these shows another area, so "Harare" is not where it is.
+              at("other-city", {
+                address: { city: "Ruwa" },
+                hierarchy: { containedInPlaceId: "hre" },
+              }),
+              at("other-town", {
+                hierarchy: {
+                  containedInPlaceId: "chi",
+                  provinceId: "hre-prov",
+                },
+              }),
+              at("nowhere", {}),
+            ],
+            placesGeo: [
+              { _id: "hre", name: "Harare", geoType: "city" },
+              { _id: "hre-prov", name: "Harare", geoType: "province" },
+              { _id: "chi", name: "Chitungwiza", geoType: "city" },
+            ],
+          },
+        }),
+    });
+    const c = await connect((r) => h.fetch(r, ENV, CTX));
+    const search = async (args: Doc) =>
+      (
+        (await c.callTool({ name: "kweli_search_places", arguments: args }))
+          .structuredContent as { items: { id: string; area: string }[] }
+      ).items;
+    const found = await search({ city: "harare" });
+    expect(found.map((p) => p.id)).toEqual([
+      "own-city",
+      "in-town",
+      "empty-city",
+      "in-province",
+    ]);
+    expect(new Set(found.map((p) => p.area))).toEqual(new Set(["Harare"]));
+    expect(await search({ city: "Harare", query: "TOWN" })).toHaveLength(1);
+    expect(await search({ city: "Atlantis" })).toEqual([]);
   });
 
   it("sends each place's area, category, own tier in words and a working link", async () => {
