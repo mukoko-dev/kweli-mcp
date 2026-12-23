@@ -152,19 +152,19 @@ export async function bindStateToSession(
   return { setCookie };
 }
 
+/**
+ * Check that `state` is one we issued and that this browser is the one it was
+ * issued to. It spends nothing: `consumeOAuthState` does, once the sign-in has
+ * succeeded, so a request that dies halfway can be sent again.
+ */
 export async function validateOAuthState(
   request: Request,
+  state: string,
   kv: KVNamespace,
 ): Promise<ValidateStateResult> {
   const consentedStateCookieName = "__Host-CONSENTED_STATE";
-  const url = new URL(request.url);
-  const stateFromQuery = url.searchParams.get("state");
 
-  if (!stateFromQuery) {
-    throw new OAuthError("invalid_request", "Missing state parameter", 400);
-  }
-
-  const storedDataJson = await kv.get(`oauth:state:${stateFromQuery}`);
+  const storedDataJson = await kv.get(`oauth:state:${state}`);
   if (!storedDataJson) {
     throw new OAuthError("invalid_request", "Invalid or expired state", 400);
   }
@@ -187,7 +187,7 @@ export async function validateOAuthState(
   }
 
   const encoder = new TextEncoder();
-  const data = encoder.encode(stateFromQuery);
+  const data = encoder.encode(state);
   const hashBuffer = await crypto.subtle.digest("SHA-256", data);
   const hashArray = Array.from(new Uint8Array(hashBuffer));
   const stateHash = hashArray
@@ -209,10 +209,65 @@ export async function validateOAuthState(
     throw new OAuthError("server_error", "Invalid state data", 500);
   }
 
-  await kv.delete(`oauth:state:${stateFromQuery}`);
-
   const clearCookie = `${consentedStateCookieName}=; HttpOnly; Secure; Path=/; SameSite=Lax; Max-Age=0`;
   return { oauthReqInfo, clearCookie };
+}
+
+/** Spend a sign-in's stored state and PKCE verifier. */
+export async function consumeOAuthState(
+  state: string,
+  kv: KVNamespace,
+): Promise<void> {
+  await Promise.all([
+    kv.delete(`oauth:state:${state}`),
+    kv.delete(`oauth:pkce:${state}`),
+  ]);
+}
+
+/**
+ * The page `/callback` answers a GET with: a form that posts the code and
+ * state back by itself, with a button for a browser that runs no script.
+ */
+export function renderCallbackContinue(
+  action: string,
+  fields: { code: string; state: string },
+): Response {
+  const nonce = crypto.randomUUID();
+  const inputs = Object.entries(fields)
+    .map(
+      ([name, value]) =>
+        `<input type="hidden" name="${name}" value="${sanitizeText(value)}">`,
+    )
+    .join("");
+  const html = `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Finishing sign-in | Mukoko Kweli</title>
+</head>
+<body>
+  <form method="post" action="${sanitizeText(action)}">
+    ${inputs}
+    <p>Finishing your sign-in to Mukoko Kweli.</p>
+    <button type="submit">Continue</button>
+  </form>
+  <script nonce="${nonce}">
+    const form = document.forms[0];
+    form.querySelector("button").disabled = true;
+    form.submit();
+  </script>
+</body>
+</html>`;
+  return new Response(html, {
+    headers: {
+      "Cache-Control": "no-store",
+      "Content-Security-Policy": `default-src 'none'; script-src 'nonce-${nonce}'; base-uri 'none'; frame-ancestors 'none'`,
+      "Content-Type": "text/html; charset=utf-8",
+      "Referrer-Policy": "no-referrer",
+      "X-Frame-Options": "DENY",
+    },
+  });
 }
 
 export async function isClientApproved(
