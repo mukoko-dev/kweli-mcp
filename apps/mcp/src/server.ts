@@ -410,6 +410,13 @@ export function createKweliServer(deps: KweliDeps): McpServer {
       ],
     },
     {
+      // One server per request, so nothing can ever announce a changed list.
+      // Said out loud because the SDK otherwise advertises that it can, and
+      // clients then hold a `subscriptions/listen` stream open for nothing.
+      capabilities: {
+        tools: { listChanged: false },
+        resources: { listChanged: false },
+      },
       instructions:
         "Kweli is Mukoko's trust graph for Africa: places, the organizations that operate them, and " +
         "their verification tier (0 unverified … 4 licensed). Start with kweli_search_places, then " +
