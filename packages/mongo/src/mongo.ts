@@ -8,6 +8,7 @@ import { MongoClient, type MongoClientOptions } from "mongodb";
 export const DB = {
   places: "places",
   entity: "entity",
+  events: "events",
   integrations: "integrations",
 } as const;
 
@@ -16,6 +17,7 @@ export const COLLECTION = {
   placesGeo: "placesGeo",
   categories: "categories",
   entities: "entities",
+  events: "events",
 } as const;
 
 // §7: Bundu Commons custodian entity — owner of natural / owner-less places.

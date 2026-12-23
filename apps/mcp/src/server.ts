@@ -57,6 +57,11 @@ import {
   type PlaceContext,
   type PlaceRef,
 } from "./place-context";
+import {
+  placeLinks,
+  type LinkedPlaceRef,
+  type PlaceLinks,
+} from "./place-links";
 
 export const SERVER_NAME = "kweli";
 export const SERVER_VERSION = "1.1.0";
@@ -65,6 +70,9 @@ export const SERVER_VERSION = "1.1.0";
 export const CHARACTER_LIMIT = 25_000;
 /** Upper bound on every Mongo operation (a slow read fails, it never hangs). */
 export const MONGO_MAX_TIME_MS = 10_000;
+/** Upcoming events shown per place: a few on a search row, more on one place. */
+const EVENTS_PER_ROW = 3;
+const EVENTS_PER_PLACE = 10;
 /** Upper bound on each outbound HTTP call (Overpass, Nominatim, agents, WorkOS). */
 export const UPSTREAM_TIMEOUT_MS = 25_000;
 
@@ -283,6 +291,49 @@ const placeContextSchema = {
     .describe("Kweli's category, e.g. 'Hotels & Stays'."),
 };
 
+const placeLinksSchema = {
+  organization: z
+    .object({
+      id: z.string().describe("For kweli_get_organization."),
+      name: z.string(),
+      tier: z.number().int(),
+      tierName: z.string(),
+    })
+    .optional()
+    .describe(
+      "The organization on record for this place. When it only repeats the place's name, it was " +
+        "made together with the place, so who runs the place is not known yet. Absent when none is linked.",
+    ),
+  events: z
+    .array(
+      z.object({
+        id: z.string(),
+        name: z.string(),
+        start: z
+          .string()
+          .describe(
+            "ISO 8601 in UTC, or only the date while the time isn't confirmed.",
+          ),
+        end: z.string(),
+        timeConfirmed: z.boolean(),
+        timezone: z.string().nullable(),
+        status: z
+          .string()
+          .optional()
+          .describe("Only when plans changed, e.g. 'EventPostponed'."),
+        organizer: z
+          .object({ id: z.string().optional(), name: z.string() })
+          .optional(),
+        url: z.string().describe("The event's page on Mukoko Events."),
+      }),
+    )
+    .optional()
+    .describe(
+      "Upcoming Mukoko Events linked to this place, soonest first. Absent when none is linked, " +
+        "which does not mean that nothing is on there.",
+    ),
+};
+
 const placeRowSchema = z.object({
   id: z.string(),
   name: z.string(),
@@ -298,6 +349,7 @@ const placeRowSchema = z.object({
   image: z.string().nullable(),
   phone: z.string().optional(),
   website: z.string().optional(),
+  ...placeLinksSchema,
   url: z.string(),
 });
 
@@ -340,7 +392,7 @@ const ENTITY_PROJECTION = {
   "sourceProvenance.legacyId": 1,
 } as const;
 
-interface PlaceDoc extends PlaceRef {
+interface PlaceDoc extends PlaceRef, LinkedPlaceRef {
   name: string;
   placeType?: string[];
   description?: string;
@@ -362,7 +414,6 @@ interface PlaceDoc extends PlaceRef {
     trustSignals?: { ubuntuScore?: number };
   };
   media?: { coverImage?: string; image?: string[] };
-  ownerEntityId?: string;
 }
 
 interface EntityDoc {
@@ -402,7 +453,7 @@ function escapeRegex(s: string): string {
   return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-function placeRow(doc: PlaceDoc, context: PlaceContext) {
+function placeRow(doc: PlaceDoc, context: PlaceContext, links: PlaceLinks) {
   const tier = tierOf(doc);
   const { url, ...where } = context;
   return {
@@ -420,6 +471,7 @@ function placeRow(doc: PlaceDoc, context: PlaceContext) {
     image: doc.media?.coverImage ?? doc.media?.image?.[0] ?? null,
     ...(doc.telephone ? { phone: doc.telephone } : {}),
     ...(doc.url ? { website: doc.url } : {}),
+    ...links,
     url,
   };
 }
@@ -1035,8 +1087,8 @@ export function createKweliServer(deps: KweliDeps): McpServer {
       description:
         "Search the Mukoko knowledge graph for places (businesses, parks, schools, NGOs, media, " +
         "government offices, landmarks: every entity type) by name and/or city. Returns compact rows: " +
-        "id, name, type, category, area, country, rating, verification tier, coordinates and a Kweli " +
-        "link. Use first; " +
+        "id, name, type, category, area, country, rating, verification tier, coordinates, the linked " +
+        "organization and next events where there are any, and a Kweli link. Use first; " +
         "then kweli_get_place for one record's full detail. Name matching is a case-insensitive " +
         "substring; city matches from the start. Paginated.",
       inputSchema: z.object({
@@ -1082,8 +1134,13 @@ export function createKweliServer(deps: KweliDeps): McpServer {
         .toArray();
       const hasMore = docs.length > limit;
       const shown = docs.slice(0, limit);
-      const contexts = await placeContexts(client, shown, maxTimeMS);
-      const rows = shown.map((doc, i) => placeRow(doc, contexts[i]!));
+      const [contexts, links] = await Promise.all([
+        placeContexts(client, shown, maxTimeMS),
+        placeLinks(client, shown, EVENTS_PER_ROW, maxTimeMS),
+      ]);
+      const rows = shown.map((doc, i) =>
+        placeRow(doc, contexts[i]!, links[i]!),
+      );
       const body = page(rows, offset, null, hasMore, {
         query: query ?? null,
         city: city ?? null,
@@ -1099,7 +1156,8 @@ export function createKweliServer(deps: KweliDeps): McpServer {
       description:
         "Fetch one place by its id or slug: name, type, category, description, address, area, country, " +
         "coordinates, Plus Code, directions link, phone and website when present, rating, verification " +
-        "tier, and the Kweli verification link. Use after kweli_search_places.",
+        "tier, the organization on record for it, the Mukoko Events coming up there, and the Kweli " +
+        "verification link. Use after kweli_search_places.",
       inputSchema: z.object({
         id: idSchema("The place's id or slug, from kweli_search_places."),
       }),
@@ -1117,6 +1175,7 @@ export function createKweliServer(deps: KweliDeps): McpServer {
         website: z.string().optional(),
         rating: z.unknown().nullable(),
         verification: verificationSchema,
+        ...placeLinksSchema,
         verifyUrl: z.string(),
         url: z.string(),
       }),
@@ -1133,7 +1192,10 @@ export function createKweliServer(deps: KweliDeps): McpServer {
           `kweli_get_place: no place with id or slug '${id}'. Find it with kweli_search_places first.`,
         );
       }
-      const [context] = await placeContexts(client, [doc], maxTimeMS);
+      const [[context], [links]] = await Promise.all([
+        placeContexts(client, [doc], maxTimeMS),
+        placeLinks(client, [doc], EVENTS_PER_PLACE, maxTimeMS),
+      ]);
       const { url, ...where } = context!;
       const geo = doc.geo?.coordinates
         ? { lat: doc.geo.coordinates[1], lng: doc.geo.coordinates[0] }
@@ -1152,6 +1214,7 @@ export function createKweliServer(deps: KweliDeps): McpServer {
         ...(doc.url ? { website: doc.url } : {}),
         rating: doc.discovery?.aggregateRating ?? null,
         verification: verificationOf(doc),
+        ...links!,
         verifyUrl: verifyPlaceUrl(String(doc._id)),
         url,
       });

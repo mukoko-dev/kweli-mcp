@@ -2,8 +2,9 @@
  * Kweli places map: the MCP App (io.modelcontextprotocol/ui) that hosts
  * render for `kweli_search_places` results. A map with numbered pins over a
  * row of place cards; each card names the place's category, area and Bundu
- * tier and gives directions in one tap. Selecting a place calls
- * `kweli_get_place` back through the host and opens its details below.
+ * tier, says what is on there next, and gives directions in one tap. Selecting
+ * a place calls `kweli_get_place` back through the host and opens its details
+ * below: who runs it and its upcoming events, when they are linked to it.
  *
  * The base map is Nyuchi Maps (maps.nyuchi.com) drawn by MapLibre GL, as on
  * Kweli's own site.
@@ -119,7 +120,7 @@ export const PLACES_APP_HTML = `<!doctype html>
   .place.on { border-color: var(--brand); box-shadow: 0 0 0 1px var(--brand); }
   .pick { width: 100%; display: grid; grid-template-columns: 48px minmax(0, 1fr); gap: 14px; align-items: start; padding: 0; border: 0; background: none; color: inherit;
     font: inherit; text-align: left; cursor: pointer; border-radius: var(--radius-inner); }
-  .pick:focus-visible, .btn:focus-visible, .pin:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+  .pick:focus-visible, .btn:focus-visible, .event:focus-visible, .pin:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
   .thumb { width: 48px; height: 48px; border-radius: var(--radius-inner); background: var(--surface);
     object-fit: cover; display: grid; place-items: center; font-weight: 600; color: var(--muted); }
   .name { font: 600 17px/1.3 var(--font-serif, "Noto Serif", Georgia, serif); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
@@ -136,6 +137,11 @@ export const PLACES_APP_HTML = `<!doctype html>
   .facts { margin: 14px 0; display: grid; gap: 7px; }
   .facts:empty { display: none; }
   .facts p { margin: 0; overflow-wrap: anywhere; }
+  .detail h4 { margin: 0 0 7px; font-size: 15px; font-weight: 600; }
+  .events { display: grid; gap: 7px; margin: 14px 0; }
+  .event { display: block; padding: 9px 14px; min-height: 45px; border: 1px solid var(--line); border-radius: var(--radius-inner);
+    color: inherit; text-decoration: none; overflow-wrap: anywhere; }
+  .event b { display: block; font-weight: 600; }
   .actions { display: flex; flex-wrap: wrap; gap: 9px; }
   .place .actions, .detail .actions { margin-top: 14px; }
   .btn { display: inline-flex; align-items: center; gap: 9px; min-height: 45px; padding: 0 17px; border-radius: 999px;
@@ -229,6 +235,39 @@ export const PLACES_APP_HTML = `<!doctype html>
     parent.appendChild(tierChip(p));
   }
 
+  // Dates read as at the place itself. A start with no confirmed time is only a date.
+  function when(e) {
+    var o = { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" };
+    if (e.timeConfirmed) { o.hour = "2-digit"; o.minute = "2-digit"; o.timeZone = e.timezone || "UTC"; }
+    if (new Date(e.start).getUTCFullYear() !== new Date().getFullYear()) o.year = "numeric";
+    try { return new Date(e.start).toLocaleString(undefined, o); }
+    catch (err) { return String(e.start).slice(0, 10); }
+  }
+  function eventLine(e) {
+    var by = e.organizer && e.organizer.name;
+    // "EventPostponed" reads as "Postponed".
+    var change = String(e.status || "").replace(/^Event/, "").replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase();
+    return [change && change.charAt(0).toUpperCase() + change.slice(1), when(e), by && "by " + by].filter(Boolean).join(" \\u00b7 ");
+  }
+  // An organisation with the place's own name was made along with the place, so it says nothing.
+  function runBy(p) {
+    var o = p.organization;
+    if (!o || o.name.trim().toLowerCase() === String(p.name).trim().toLowerCase()) return null;
+    return "Run by " + o.name + (o.tier ? " \\u00b7 " + o.tierName : "");
+  }
+  function addEvents(parent, events) {
+    if (!events || !events.length) return;
+    var box = el("div", "events");
+    box.appendChild(el("h4", null, "Coming up here"));
+    events.forEach(function (e) {
+      var a = opens(el("a", "event"), web(e.url));
+      a.appendChild(el("b", null, e.name));
+      a.appendChild(el("span", "meta", eventLine(e)));
+      box.appendChild(a);
+    });
+    parent.appendChild(box);
+  }
+
   // ---- links: the host opens them, because the iframe may not ----
 
   function say(text) {
@@ -239,6 +278,10 @@ export const PLACES_APP_HTML = `<!doctype html>
     var a = el("a", "btn" + (cls ? " " + cls : ""));
     if (iconId) a.appendChild(icon(iconId));
     a.appendChild(el("span", null, label));
+    return opens(a, url);
+  }
+  function opens(a, url) {
+    if (!url) return a;
     a.href = url; a.target = "_blank"; a.rel = "noopener noreferrer";
     a.onclick = function (ev) {
       say("");
@@ -290,6 +333,8 @@ export const PLACES_APP_HTML = `<!doctype html>
     var body = el("div");
     body.appendChild(el("div", "name", p.name));
     lines(body, p);
+    var next = p.events && p.events[0];
+    if (next) body.appendChild(el("div", "meta", "Next: " + next.name + ", " + when(next)));
     pick.appendChild(body);
     pick.onclick = function () { select(p.id, true); };
     c.appendChild(pick);
@@ -327,6 +372,8 @@ export const PLACES_APP_HTML = `<!doctype html>
     lines(d, p);
     var facts = el("div", "facts", "Loading details\\u2026");
     d.appendChild(facts);
+    var on = el("div");
+    d.appendChild(on);
     var actions = el("div", "actions");
     d.appendChild(actions);
     function drawActions(full) {
@@ -335,6 +382,7 @@ export const PLACES_APP_HTML = `<!doctype html>
       addActions(actions, full);
     }
     drawActions(p);
+    addEvents(on, p.events);
 
     request("tools/call", { name: "kweli_get_place", arguments: { id: p.id } }).then(function (res) {
       if (selected !== p.id) return;
@@ -342,10 +390,13 @@ export const PLACES_APP_HTML = `<!doctype html>
       var s = res && res.structuredContent;
       if (!s) return;
       if (s.description) facts.appendChild(el("p", null, s.description));
+      if (runBy(s)) facts.appendChild(el("p", null, runBy(s)));
       var street = s.address && [s.address.houseNumber, s.address.street].filter(Boolean).join(" ");
       if (street) facts.appendChild(el("p", null, "Address: " + street));
       if (s.plusCode) facts.appendChild(el("p", null, "Plus Code: " + s.plusCode));
       if (s.phone) facts.appendChild(el("p", null, "Phone: " + s.phone));
+      on.textContent = "";
+      addEvents(on, s.events);
       drawActions({ name: p.name, url: s.url || p.url, lat: p.lat, lng: p.lng, phone: s.phone, website: s.website });
     }).catch(function () { if (selected === p.id) facts.textContent = ""; });
   }
@@ -455,7 +506,7 @@ export const PLACES_APP_HTML = `<!doctype html>
 
   request("ui/initialize", {
     protocolVersion: "2026-01-26",
-    appInfo: { name: "Kweli places", version: "2.0.0" },
+    appInfo: { name: "Kweli places", version: "2.1.0" },
     appCapabilities: {}
   }).then(function (res) {
     applyTheme(res && res.hostContext);

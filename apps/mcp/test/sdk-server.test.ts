@@ -301,7 +301,15 @@ describe("Kweli MCP through the SDK client", () => {
       directionsUrl:
         "https://www.google.com/maps/dir/?api=1&destination=-17.83,31.05",
       verification: { tier: 1, tierName: "Community verified" },
+      organization: {
+        id: "org-1",
+        name: "Musika Traders",
+        tierName: "Government verified",
+      },
     });
+    expect(places[1]).toHaveProperty("organization.name", "Musika Traders");
+    // No event is linked to it, so it says nothing about events.
+    expect(places[1]).not.toHaveProperty("events");
   });
 
   it("gets a place, an organization and a verification tier", async () => {
