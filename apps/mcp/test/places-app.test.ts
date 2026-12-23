@@ -54,6 +54,11 @@ describe("places map view", () => {
     }
   });
 
+  it("names who runs a place and lists its events", () => {
+    for (const part of ["Run by ", "Coming up here", "p.events", "s.events"])
+      expect(PLACES_APP_HTML).toContain(part);
+  });
+
   it("never writes community text as HTML", () => {
     expect(PLACES_APP_HTML).not.toContain("innerHTML");
   });
