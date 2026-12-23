@@ -12,6 +12,8 @@
 // The open set is an ALLOWLIST: a tool added later is gated until someone
 // decides it is public.
 
+import { KWELI_HELP, KWELI_PRIVACY, KWELI_TERMS } from "./links";
+
 /** Tools anyone may call without signing in. */
 export const PUBLIC_TOOLS: ReadonlySet<string> = new Set([
   "kweli_search_places",
@@ -179,6 +181,9 @@ export function protectedResourceMetadata(
       authorization_servers: [resource],
       bearer_methods_supported: ["header"],
       resource_name: "Mukoko Kweli",
+      resource_documentation: KWELI_HELP,
+      resource_policy_uri: KWELI_PRIVACY,
+      resource_tos_uri: KWELI_TERMS,
     },
     {
       headers: {
@@ -206,11 +211,20 @@ export function isAuthServerMetadataPath(
   ].includes(pathname);
 }
 
-/** Give the provider's metadata the mount as its issuer (see above). */
+/**
+ * Give the provider's metadata the mount as its issuer (see above), and the
+ * help, privacy and terms pages RFC 8414 has names for.
+ */
 export function withMountIssuer(
   metadata: Record<string, unknown>,
   origin: string,
   basePath: string,
 ) {
-  return { ...metadata, issuer: `${origin}${basePath}` };
+  return {
+    ...metadata,
+    issuer: `${origin}${basePath}`,
+    service_documentation: KWELI_HELP,
+    op_policy_uri: KWELI_PRIVACY,
+    op_tos_uri: KWELI_TERMS,
+  };
 }

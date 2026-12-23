@@ -23,6 +23,11 @@ All notable changes to this repository are documented here. The format follows
   well as 2025-era ones. The `v2` migration in `wrangler.jsonc` deletes the
   class; it held session state only. Mongo is now one client per request,
   closed when the request ends.
+- **The connector says who it is.** It carries Kweli's own icon (PNG first, as
+  the MCP specification asks of clients) in place of a generic one, and names
+  the help, privacy and terms pages in its instructions, its sign-in metadata
+  and its web page. The consent page says what signing in allows; it used to
+  ask to "manage MongoDB".
 - **Tools are renamed with a `kweli_` prefix** (`kweli_search_places`,
   `kweli_get_place`, …). `task_status` and `task_records` become
   `kweli_get_task_status` and `kweli_get_task_records`. Every old name,

@@ -302,7 +302,7 @@ export function renderApprovalDialog(
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>${clientName} | Authorization Request</title>
   <style>
-    :root { --primary-color: #00684A; --border-color: #e5e7eb; --text-color: #111; }
+    :root { --primary-color: #004d40; --border-color: #e5e7eb; --text-color: #111; }
     body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
            line-height: 1.6; color: var(--text-color); background: #f9fafb; margin: 0; }
     .container { max-width: 600px; margin: 2rem auto; padding: 1rem; }
@@ -345,7 +345,7 @@ export function renderApprovalDialog(
         ${redirectUris.length > 0 ? `<div class="client-detail"><div class="detail-label">Redirect URIs:</div><div class="detail-value small">${redirectUris.map((u) => `<div>${u}</div>`).join("")}</div></div>` : ""}
         ${contacts ? `<div class="client-detail"><div class="detail-label">Contact:</div><div class="detail-value">${contacts}</div></div>` : ""}
       </div>
-      <p>This MCP Client is requesting authorization to manage MongoDB through <strong>${serverName}</strong>. If you approve, you will be redirected to sign in.</p>
+      <p>If you approve, you sign in next, and <strong>${clientName}</strong> can then use <strong>${serverName}</strong> as you: look up places, and ask for missing ones to be added.</p>
       <form method="post" action="${new URL(request.url).pathname}">
         <input type="hidden" name="state" value="${encodedState}">
         <input type="hidden" name="csrf_token" value="${csrfToken}">

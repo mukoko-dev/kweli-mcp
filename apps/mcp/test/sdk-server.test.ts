@@ -175,6 +175,23 @@ const text = (r: { content: unknown }) =>
 // ---------------------------------------------------------------------------
 
 describe("Kweli MCP through the SDK client", () => {
+  it("says who it is: name, site, Kweli's own icon as PNG, and where to get help", async () => {
+    const c = await connect();
+    const info = c.getServerVersion()!;
+    expect(info).toMatchObject({
+      name: "kweli",
+      websiteUrl: "https://kweli.mukoko.com",
+    });
+    expect(info.title).toContain("Mukoko Kweli");
+    expect(info.description).toBeTruthy();
+    expect(info.icons![0]).toEqual({
+      src: "https://kweli.mukoko.com/icons/kweli-icon-192.png",
+      mimeType: "image/png",
+      sizes: ["192x192"],
+    });
+    expect(c.getInstructions()).toContain("https://kweli.mukoko.com/en/help");
+  });
+
   it("lists 15 kweli_-prefixed tools, each with a title, all four annotations and an outputSchema", async () => {
     const { tools } = await (await connect()).listTools();
     expect(tools).toHaveLength(15);
