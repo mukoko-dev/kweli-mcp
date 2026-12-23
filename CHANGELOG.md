@@ -5,14 +5,6 @@ All notable changes to this repository are documented here. The format follows
 
 ## [Unreleased]
 
-### Added
-
-- **A place names the organization on record for it and the Mukoko Events
-  coming up there**, in `kweli_search_places`, `kweli_get_place` and the
-  places card. Both are matched by record id (`places.ownerEntityId`,
-  `events.placeId`), never by a venue's name. A place with nothing linked says
-  nothing.
-
 ### Changed
 
 - **`@cloudflare/workers-oauth-provider` 1.4.** The provider now requires
@@ -70,6 +62,11 @@ All notable changes to this repository are documented here. The format follows
 
 ### Added
 
+- **A place names the organization on record for it and the Mukoko Events
+  coming up there**, in `kweli_search_places`, `kweli_get_place` and the
+  places card. Both are matched by record id (`places.ownerEntityId`,
+  `events.placeId`), never by a venue's name. A place with nothing linked says
+  nothing.
 - `apps/mcp/test/sdk-server.test.ts`: 15 tests that drive the server through
   the SDK's own `Client` (tools/list, pagination, structured results, errors,
   legacy aliases, Origin, 405, the anonymous 401 with `resource_metadata`).
