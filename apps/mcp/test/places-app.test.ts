@@ -74,6 +74,13 @@ describe("places map view", () => {
       expect(PLACES_APP_HTML).toContain(part);
   });
 
+  it("shows a place's icon, and drops it when it does not load", () => {
+    expect(PLACES_APP_HTML).toContain("logo.src = p.icon");
+    expect(PLACES_APP_HTML).toContain(
+      "logo.onerror = function () { logo.remove(); }",
+    );
+  });
+
   it("never writes community text as HTML", () => {
     expect(PLACES_APP_HTML).not.toContain("innerHTML");
   });

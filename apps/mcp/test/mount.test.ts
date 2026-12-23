@@ -58,6 +58,12 @@ describe("the non-MCP surface is mounted under the base path", () => {
     }
   });
 
+  it("serves place icons without a sign-in, and only for signed hosts", async () => {
+    const res = await get("/mcp/place-icon/bronte.co.zw?s=made-up");
+    expect(res.status).toBe(404);
+    expect(res.headers.get("cache-control")).toBe("no-store");
+  });
+
   it("advertises the mounted endpoint on the landing page", async () => {
     // The landing sits ON the mount point; index.ts hands a browser's
     // `Accept: text/html` GET here instead of to the token-gated MCP handler.

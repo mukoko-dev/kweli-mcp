@@ -372,6 +372,47 @@ describe("Kweli MCP through the SDK client", () => {
     expect(places[1]).not.toHaveProperty("events");
   });
 
+  it("names each place's own icon, or its website's, in a row", async () => {
+    const at = (_id: string, more: Doc) => ({ _id, name: _id, ...more });
+    const h = createKweliMcpHandler({
+      mongo: async () =>
+        fakeMongo({
+          places: {
+            places: [
+              at("logo", {
+                url: "https://bronte.co.zw",
+                media: { logo: "https://cdn.brandfetch.io/bronte.png" },
+              }),
+              at("site", { url: "http://www.bronte.co.zw/rooms" }),
+              // The card may not load this logo, and has no site to ask.
+              at("elsewhere", { media: { logo: "https://evil.org/x.svg" } }),
+              at("inside", { url: "http://10.0.0.1/" }),
+              at("neither", {}),
+            ],
+          },
+        }),
+    });
+    const env = { ...ENV, COOKIE_ENCRYPTION_KEY: "test-key" } as Env;
+    const c = await connect((r) => h.fetch(r, env, CTX));
+    const found = await c.callTool({
+      name: "kweli_search_places",
+      arguments: { limit: 10 },
+    });
+    const { items } = found.structuredContent as {
+      items: { id: string; icon?: string }[];
+    };
+    const icons = Object.fromEntries(items.map((p) => [p.id, p.icon]));
+    expect(icons).toEqual({
+      logo: "https://cdn.brandfetch.io/bronte.png",
+      site: expect.stringMatching(
+        /^https:\/\/kweli\.mukoko\.com\/mcp\/place-icon\/www\.bronte\.co\.zw\?s=/,
+      ),
+      elsewhere: undefined,
+      inside: undefined,
+      neither: undefined,
+    });
+  });
+
   it("gets a place, an organization and a verification tier", async () => {
     const c = await connect();
     const place = await c.callTool({
