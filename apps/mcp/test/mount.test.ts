@@ -63,6 +63,10 @@ describe("the non-MCP surface is mounted under the base path", () => {
     // `Accept: text/html` GET here instead of to the token-gated MCP handler.
     const res = await get("/mcp");
     expect(res.status).toBe(200);
-    expect(await res.text()).toContain("<code>/mcp</code>");
+    const html = await res.text();
+    expect(html).toContain("<code>/mcp</code>");
+    for (const page of ["help", "privacy", "terms"]) {
+      expect(html).toContain(`https://kweli.mukoko.com/en/${page}`);
+    }
   });
 });

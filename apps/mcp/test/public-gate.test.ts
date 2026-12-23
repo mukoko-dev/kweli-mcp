@@ -118,6 +118,11 @@ describe("the sign-in signal and discovery", () => {
       resource: string;
       authorization_servers: string[];
     };
+    expect(body).toMatchObject({
+      resource_documentation: "https://kweli.mukoko.com/en/help",
+      resource_policy_uri: "https://kweli.mukoko.com/en/privacy",
+      resource_tos_uri: "https://kweli.mukoko.com/en/terms",
+    });
     expect(canonicalResource(origin, "/mcp")).toBe(
       "https://kweli.mukoko.com/mcp",
     );
@@ -135,6 +140,9 @@ describe("the sign-in signal and discovery", () => {
     ).toEqual({
       issuer: "https://kweli.mukoko.com/mcp",
       token_endpoint: "https://kweli.mukoko.com/mcp/token",
+      service_documentation: "https://kweli.mukoko.com/en/help",
+      op_policy_uri: "https://kweli.mukoko.com/en/privacy",
+      op_tos_uri: "https://kweli.mukoko.com/en/terms",
     });
   });
 

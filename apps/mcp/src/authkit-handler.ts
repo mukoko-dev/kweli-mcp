@@ -8,6 +8,7 @@ import * as jose from "jose";
 import { type CallbackClaims, verifyCallbackTokens } from "./callback-tokens";
 import { iconSvg } from "./icon";
 import { landingHtml } from "./landing";
+import { KWELI_ICONS } from "./links";
 import { mcpBasePath } from "./paths";
 import type { Props } from "./props";
 import { canonicalResource } from "./public-gate";
@@ -168,7 +169,7 @@ function serveIcon() {
 }
 app.get("/favicon.ico", () => serveIcon());
 app.get("/icon.svg", () => serveIcon());
-app.get("/icon.png", () => serveIcon());
+app.get("/icon.png", (c) => c.redirect(KWELI_ICONS[0]!.src));
 
 app.get("/authorize", async (c) => {
   const oauthReqInfo = await c.env.OAUTH_PROVIDER.parseAuthRequest(c.req.raw);
@@ -197,9 +198,9 @@ app.get("/authorize", async (c) => {
     csrfToken,
     server: {
       description:
-        "Authenticated MCP for agentic place ingestion. WorkOS verifies your identity before the MCP client gets access.",
+        "Places, organizations and their verification across Africa. You sign in with your Mukoko account.",
       logo: new URL(`${mcpBasePath(c.env)}/icon.svg`, c.req.url).href,
-      name: "Kweli MCP",
+      name: "Mukoko Kweli",
     },
     setCookie,
     state: { oauthReqInfo },
