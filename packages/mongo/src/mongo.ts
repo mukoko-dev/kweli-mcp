@@ -28,7 +28,15 @@ export const SCHEMA_VERSION = "v3.2";
 export function buildClient(uri: string): MongoClient {
   const options: MongoClientOptions = {
     appName: "fundi/cloudflare-worker",
-    maxPoolSize: 5,
+    // One connection to each server, opened as soon as the server is known.
+    // Opening one costs several round trips to Cape Town, about 1.2 s from
+    // where Claude's calls arrive (2026-12-23); a read on an open one costs
+    // one. With room to grow, the pool opens another for each read that finds
+    // none free, and that read waits for it. So does the first read on the
+    // second replica. This way a read finds a connection open or on its way,
+    // or queues behind a short read.
+    minPoolSize: 1,
+    maxPoolSize: 1,
     serverSelectionTimeoutMS: 15_000,
     // Every caller of this client only reads. The primary is busy enough that
     // a scan needing 0.1 s of CPU waited up to 8 s there (2026-12-22), while
