@@ -7,6 +7,9 @@ All notable changes to this repository are documented here. The format follows
 
 ### Changed
 
+- The Worker's logs, traces and issues are on. A trace covers one request in
+  ten, and stored addresses keep no query, because one can carry a sign-in
+  code or an email.
 - **`@cloudflare/workers-oauth-provider` 1.4.** The provider now requires
   `resourceMetadata.resource`. It is the request origin plus the mount (the
   URL the protected-resource document already advertised, and the audience

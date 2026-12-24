@@ -109,7 +109,13 @@
     },
   ],
 
-  "observability": { "enabled": true },
+  "observability": {
+    "enabled": true,
+    // Addresses can carry sign-in codes, so records keep none of their query.
+    "redact_query_string": true,
+    "traces": { "enabled": true, "head_sampling_rate": 0.1 },
+    "issues": { "enabled": true },
+  },
 
   "alias": {
     "@mongodb-js/zstd": "./src/native-stub.js",
@@ -148,7 +154,13 @@
         "entrypoint": "PlacesService",
       },
     ],
-    "observability": { "enabled": true },
+    "observability": {
+      "enabled": true,
+      // Addresses can carry sign-in codes, so records keep none of their query.
+      "redact_query_string": true,
+      "traces": { "enabled": true, "head_sampling_rate": 0.1 },
+      "issues": { "enabled": true },
+    },
   },
   // workers.dev Preview URLs, so the beta URL serves. Takes effect on the
   // Worker's first production deploy (or the Preview toggle on its Domains tab).
