@@ -86,6 +86,9 @@ All notable changes to this repository are documented here. The format follows
   `/mcp/place-icon/<host>`, which fetches it from the site once and keeps it at
   the edge for a week. The site is treated as untrusted
   (`apps/mcp/src/place-icon.ts`), and a card without an icon looks as before.
+- **Directions in the maps app the person picks.** The card's directions button
+  now offers Google Maps, Apple Maps, Waze and Maps.me underneath, by the web
+  link each documents. `directionsUrl` in `kweli_get_place` stays Google Maps.
 - `apps/mcp/test/sdk-server.test.ts`: 15 tests that drive the server through
   the SDK's own `Client` (tools/list, pagination, structured results, errors,
   legacy aliases, Origin, 405, the anonymous 401 with `resource_metadata`).

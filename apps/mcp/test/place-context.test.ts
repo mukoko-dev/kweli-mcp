@@ -3,6 +3,7 @@ import type { MongoClient } from "mongodb";
 import {
   clearPlaceContextCache,
   directionsUrl,
+  MAPS_APPS,
   placeContexts,
   type PlaceRef,
 } from "../src/place-context";
@@ -140,4 +141,14 @@ it("builds a directions link", () => {
   expect(directionsUrl(-17.83, 31.05)).toBe(
     "https://www.google.com/maps/dir/?api=1&destination=-17.83,31.05",
   );
+});
+
+it("links every maps app by its own web address, never by an app scheme", () => {
+  expect(MAPS_APPS.map((m) => [m.name, new URL(m.url).origin])).toEqual([
+    ["Google Maps", "https://www.google.com"],
+    ["Apple Maps", "https://maps.apple.com"],
+    ["Waze", "https://waze.com"],
+    ["Maps.me", "https://dlink.maps.me"],
+  ]);
+  for (const m of MAPS_APPS) expect(m.url, m.name).toContain("{at}");
 });
