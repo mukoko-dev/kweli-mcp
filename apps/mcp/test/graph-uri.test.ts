@@ -49,6 +49,16 @@ describe("buildClient", () => {
     const client = buildClient("mongodb://localhost:27017");
     expect(client.readPreference.mode).toBe("secondaryPreferred");
   });
+
+  it("opens one connection per server up front and never a second", () => {
+    const { minPoolSize, maxPoolSize } = buildClient(
+      "mongodb://localhost:27017",
+    ).options;
+    expect({ minPoolSize, maxPoolSize }).toEqual({
+      minPoolSize: 1,
+      maxPoolSize: 1,
+    });
+  });
 });
 
 describe("a sign-in WorkOS refuses", () => {

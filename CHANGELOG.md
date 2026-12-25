@@ -34,6 +34,9 @@ All notable changes to this repository are documented here. The format follows
 - **A city search finds places that have no city of their own.** Most have
   none, so `kweli_search_places` with a city now also matches the town,
   district or province a place is in, which is the area it already shows.
+- **Reads open one database connection per server, up front.** A request used
+  to open more as it went, up to five a server, and each made its read wait
+  for a new sign-in to the database.
 - **The places card is more compact.** The map is smaller and the place cards
   lie over its lower part. What a card leaves out opens underneath when it is
   selected, and closes when it is selected again. Directions and Call are icon
