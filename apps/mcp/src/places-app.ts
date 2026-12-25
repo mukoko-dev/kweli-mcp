@@ -3,9 +3,10 @@
  * render for `kweli_search_places` results. A small map with numbered pins,
  * and the place cards laid over its lower part; each card names the place's
  * category, area and Bundu tier, says what is on there next, and gives
- * directions in the maps app the person picks. Selecting a place calls `kweli_get_place` back
- * through the host and opens the rest underneath: who runs it and its upcoming
- * events, when they are linked to it. Selecting it again closes that.
+ * directions in the maps app the person picks. Selecting a place calls
+ * `kweli_get_place` back through the host and opens the rest underneath: who
+ * runs it and its upcoming events, when they are linked to it. Selecting it
+ * again closes that.
  *
  * It is drawn inside a chat, mostly on a phone, so height is what it spends
  * least of. The map's credit and zoom buttons sit at its top, and the pins are
