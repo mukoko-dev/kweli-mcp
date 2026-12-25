@@ -29,6 +29,7 @@
  * `textContent`) because place names and descriptions are community data.
  */
 
+import { KWELI_SITE } from "./links";
 import { DIRECTIONS_URL } from "./place-context";
 
 export const PLACES_APP_URI = "ui://kweli/places-map.html";
@@ -52,16 +53,37 @@ export const MAPLIBRE = {
     "sha384-uTttxo/aOKbdE5RlD/SPzSDoDmNvGlUYPjONi2MN/b7c9HPSvW07OIuyP7uL6jxK",
 } as const;
 
+/** Image hosts for photos and logos on a record: those the web app's CSP admits. */
+const IMAGE_ORIGINS = [
+  "https://*.public.blob.vercel-storage.com",
+  "https://*.googleusercontent.com",
+  "https://tdcpuzqyoodrdsxldgsh.supabase.co",
+  "https://cdn.brandfetch.io",
+];
+
+/** Whether the card's CSP lets it load an image from this address. */
+export function cardMayLoad(address: string): boolean {
+  let origin: string;
+  try {
+    origin = new URL(address).origin;
+  } catch {
+    return false;
+  }
+  return IMAGE_ORIGINS.some((o) =>
+    o.startsWith("https://*.")
+      ? origin.startsWith("https://") && origin.endsWith(o.slice(9))
+      : origin === o,
+  );
+}
+
 /** Every external origin the view touches. Hosts build the iframe CSP from this. */
 export const PLACES_APP_CSP = {
   resourceDomains: [
     MAPLIBRE.origin,
     NYUCHI_MAPS,
-    // Place photos: the same image hosts the web app's CSP admits.
-    "https://*.public.blob.vercel-storage.com",
-    "https://*.googleusercontent.com",
-    "https://tdcpuzqyoodrdsxldgsh.supabase.co",
-    "https://cdn.brandfetch.io",
+    ...IMAGE_ORIGINS,
+    // Icons of the places' websites, through this worker (place-icon.ts).
+    KWELI_SITE,
   ],
   // The map style, tiles, glyphs and sprites are fetched, not embedded.
   connectDomains: [NYUCHI_MAPS],
@@ -143,6 +165,8 @@ export const PLACES_APP_HTML = `<!doctype html>
   .num { flex: none; min-width: 22px; height: 22px; padding: 0 5px; border-radius: 999px; background: var(--surface); color: var(--fg);
     font-size: 14px; font-weight: 600; line-height: 22px; text-align: center; }
   .place.on .num { background: var(--brand); color: var(--brand-fg); }
+  /* Icons are drawn for a light page, so they keep one in dark mode too. */
+  .logo { flex: none; width: 22px; height: 22px; padding: 2px; border-radius: 5px; background: #ffffff; object-fit: contain; }
   .thumb { flex: none; width: 45px; height: 45px; border-radius: var(--radius-inner); background: var(--surface); object-fit: cover; }
   .more { margin-top: 3px; color: var(--muted); }
   .place.on .more { transform: rotate(180deg); }
@@ -348,6 +372,14 @@ export const PLACES_APP_HTML = `<!doctype html>
     number.setAttribute("aria-hidden", "true");
     var top = el("div", "top");
     top.appendChild(number);
+    if (web(p.icon)) {
+      // Its room is kept from the start, so the card doesn't move when it arrives.
+      var logo = el("img", "logo");
+      logo.alt = ""; logo.decoding = "async"; logo.referrerPolicy = "no-referrer";
+      logo.onerror = function () { logo.remove(); };
+      logo.src = p.icon;
+      top.appendChild(logo);
+    }
     top.appendChild(el("div", "name", p.name));
     if (web(p.image)) {
       var img = el("img", "thumb");

@@ -45,7 +45,9 @@ import {
 import { overpassLookup, resolveHierarchy } from "@kweli-mcp/skills";
 import type { Tracer } from "@kweli-mcp/telemetry";
 import { KWELI_HELP, KWELI_ICONS, KWELI_SITE } from "./links";
+import { websiteIconUrl } from "./place-icon";
 import {
+  cardMayLoad,
   PLACES_APP_CSP,
   PLACES_APP_HTML,
   PLACES_APP_MIME,
@@ -348,6 +350,10 @@ const placeRowSchema = z.object({
   lat: z.number().nullable(),
   lng: z.number().nullable(),
   image: z.string().nullable(),
+  icon: z
+    .string()
+    .optional()
+    .describe("The place's own icon or its website's, for the places card."),
   phone: z.string().optional(),
   website: z.string().optional(),
   ...placeLinksSchema,
@@ -414,7 +420,7 @@ interface PlaceDoc extends PlaceRef, LinkedPlaceRef {
     verificationTier?: number;
     trustSignals?: { ubuntuScore?: number };
   };
-  media?: { coverImage?: string; image?: string[] };
+  media?: { coverImage?: string; image?: string[]; logo?: string };
 }
 
 interface EntityDoc {
@@ -454,7 +460,20 @@ function escapeRegex(s: string): string {
   return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-function placeRow(doc: PlaceDoc, context: PlaceContext, links: PlaceLinks) {
+/** The record's own icon where the card may load it, else its website's. */
+function iconOf(doc: PlaceDoc, env: Env): string | null {
+  const logo = doc.media?.logo;
+  if (logo && cardMayLoad(logo)) return logo;
+  return doc.url ? websiteIconUrl(env, doc.url) : null;
+}
+
+function placeRow(
+  doc: PlaceDoc,
+  context: PlaceContext,
+  links: PlaceLinks,
+  env: Env,
+) {
+  const icon = iconOf(doc, env);
   const tier = tierOf(doc);
   const { url, ...where } = context;
   return {
@@ -470,6 +489,7 @@ function placeRow(doc: PlaceDoc, context: PlaceContext, links: PlaceLinks) {
     lat: doc.geo?.coordinates?.[1] ?? null,
     lng: doc.geo?.coordinates?.[0] ?? null,
     image: doc.media?.coverImage ?? doc.media?.image?.[0] ?? null,
+    ...(icon ? { icon } : {}),
     ...(doc.telephone ? { phone: doc.telephone } : {}),
     ...(doc.url ? { website: doc.url } : {}),
     ...links,
@@ -1145,7 +1165,7 @@ export function createKweliServer(deps: KweliDeps): McpServer {
         placeLinks(client, shown, EVENTS_PER_ROW, maxTimeMS),
       ]);
       const rows = shown.map((doc, i) =>
-        placeRow(doc, contexts[i]!, links[i]!),
+        placeRow(doc, contexts[i]!, links[i]!, env),
       );
       const body = page(rows, offset, null, hasMore, {
         query: query ?? null,

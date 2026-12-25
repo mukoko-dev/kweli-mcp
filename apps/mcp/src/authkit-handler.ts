@@ -10,6 +10,7 @@ import { iconSvg } from "./icon";
 import { landingHtml } from "./landing";
 import { KWELI_ICONS } from "./links";
 import { mcpBasePath } from "./paths";
+import { servePlaceIcon } from "./place-icon";
 import type { Props } from "./props";
 import { canonicalResource } from "./public-gate";
 import {
@@ -170,6 +171,13 @@ function serveIcon() {
 app.get("/favicon.ico", () => serveIcon());
 app.get("/icon.svg", () => serveIcon());
 app.get("/icon.png", (c) => c.redirect(KWELI_ICONS[0]!.src));
+
+// A place's own icon, for its card. Open, as the search that names it is.
+app.get("/place-icon/:host", (c) =>
+  servePlaceIcon(c.req.raw, c.req.param("host"), c.env, (work) =>
+    c.executionCtx.waitUntil(work),
+  ),
+);
 
 app.get("/authorize", async (c) => {
   const oauthReqInfo = await c.env.OAUTH_PROVIDER.parseAuthRequest(c.req.raw);

@@ -80,6 +80,12 @@ All notable changes to this repository are documented here. The format follows
   places card. Both are matched by record id (`places.ownerEntityId`,
   `events.placeId`), never by a venue's name. A place with nothing linked says
   nothing.
+- **A place's own icon on its card.** It is the logo on the place's record or,
+  when there is none, the favicon of the website it lists. A search only names
+  the icon's address; the card loads it after it is drawn, from
+  `/mcp/place-icon/<host>`, which fetches it from the site once and keeps it at
+  the edge for a week. The site is treated as untrusted
+  (`apps/mcp/src/place-icon.ts`), and a card without an icon looks as before.
 - `apps/mcp/test/sdk-server.test.ts`: 15 tests that drive the server through
   the SDK's own `Client` (tools/list, pagination, structured results, errors,
   legacy aliases, Origin, 405, the anonymous 401 with `resource_metadata`).
