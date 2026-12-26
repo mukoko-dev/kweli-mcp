@@ -42,7 +42,12 @@ import {
   regionSchema,
   sourceSchema,
 } from "@kweli-mcp/shared";
-import { overpassLookup, resolveHierarchy } from "@kweli-mcp/skills";
+import {
+  OverpassError,
+  overpassLookup,
+  resolveHierarchy,
+  type OverpassFailure,
+} from "@kweli-mcp/skills";
 import type { Tracer } from "@kweli-mcp/telemetry";
 import { KWELI_HELP, KWELI_ICONS, KWELI_SITE } from "./links";
 import { websiteIconUrl } from "./place-icon";
@@ -80,6 +85,18 @@ const EVENTS_PER_PLACE = 10;
 export const UPSTREAM_TIMEOUT_MS = 25_000;
 
 const OVERPASS_ENDPOINT = "https://overpass-api.de/api/interpreter";
+/** Run time a lookup declares to Overpass: under UPSTREAM_TIMEOUT_MS. */
+const OVERPASS_QUERY_TIMEOUT_S = 20;
+/** What to tell the caller for each way Overpass can fail. */
+const OVERPASS_FAILURES: Record<OverpassFailure, string> = {
+  busy: "OpenStreetMap's lookup server is busy. Try again in a few minutes.",
+  refused:
+    "OpenStreetMap's lookup server is turning Kweli away. Trying again won't help; use kweli_search_places for places Kweli already has.",
+  "query-limit":
+    "the area is too large for one lookup. Try a smaller box or fewer categories.",
+  other:
+    "OpenStreetMap's lookup server could not answer, and the reason was logged. Try again shortly.",
+};
 const NOMINATIM_ENDPOINT = "https://nominatim.openstreetmap.org";
 
 /** What the server needs from its host; injected so tests can stub it. */
@@ -912,15 +929,19 @@ export function createKweliServer(deps: KweliDeps): McpServer {
         let features;
         try {
           features = await overpassLookup(
-            { endpoint: OVERPASS_ENDPOINT, fetchImpl: timedFetch },
+            {
+              endpoint: OVERPASS_ENDPOINT,
+              fetchImpl: timedFetch,
+              queryTimeoutSeconds: OVERPASS_QUERY_TIMEOUT_S,
+            },
             { s, w, n, e },
             categories ?? "all",
           );
         } catch (error) {
-          if (error instanceof Error && error.name === "TimeoutError")
-            throw error;
+          if (!(error instanceof OverpassError)) throw error;
+          console.error(`[kweli-mcp] kweli_overpass_lookup: ${error.message}`);
           throw new ToolError(
-            "kweli_overpass_lookup: Overpass could not answer this query (it may be busy or the box too large). Try a smaller box or try again shortly.",
+            `kweli_overpass_lookup: ${OVERPASS_FAILURES[error.failure]}`,
           );
         }
         const rows = features.slice(offset, offset + limit);
