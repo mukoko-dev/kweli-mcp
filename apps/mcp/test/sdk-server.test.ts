@@ -261,6 +261,26 @@ describe("Kweli MCP through the SDK client", () => {
     );
   });
 
+  it("logs an Overpass lookup that gets no answer in time", async () => {
+    const c = await connect();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => {
+        throw new DOMException("too slow", "TimeoutError");
+      }),
+    );
+    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const result = await c.callTool({
+      name: "kweli_overpass_lookup",
+      arguments: { bbox: [-17.829, 31.05, -17.827, 31.052] },
+    });
+    expect(result.isError).toBe(true);
+    expect(text(result)).toContain("did not answer within 25s");
+    expect(log).toHaveBeenCalledWith(
+      expect.stringContaining("no answer from Overpass within 25s"),
+    );
+  });
+
   it("paginates kweli_search_places with has_more / next_offset and matching structuredContent", async () => {
     const c = await connect();
     const first = await c.callTool({

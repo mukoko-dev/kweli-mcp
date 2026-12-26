@@ -938,6 +938,11 @@ export function createKweliServer(deps: KweliDeps): McpServer {
             categories ?? "all",
           );
         } catch (error) {
+          if (error instanceof Error && error.name === "TimeoutError") {
+            console.error(
+              `[kweli-mcp] kweli_overpass_lookup: no answer from Overpass within ${UPSTREAM_TIMEOUT_MS / 1000}s`,
+            );
+          }
           if (!(error instanceof OverpassError)) throw error;
           console.error(`[kweli-mcp] kweli_overpass_lookup: ${error.message}`);
           throw new ToolError(
