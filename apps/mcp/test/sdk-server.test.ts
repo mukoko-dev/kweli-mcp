@@ -7,7 +7,7 @@
 // small in-memory fake injected through `createKweliMcpHandler({ mongo })`;
 // the D1 ledger is a stub.
 
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   Client,
   StreamableHTTPClientTransport,
@@ -179,6 +179,8 @@ async function connect(
 afterEach(async () => {
   await client?.close();
   client = undefined;
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 const text = (r: { content: unknown }) =>
@@ -238,6 +240,45 @@ describe("Kweli MCP through the SDK client", () => {
         tools.find((t) => t.name === name)!.inputSchema.properties ?? {};
       expect(Object.keys(props), name).not.toContain("endpoint");
     }
+  });
+
+  it("logs what Overpass answered and tells the caller when it is turned away", async () => {
+    const c = await connect();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response("Not Acceptable", { status: 406 })),
+    );
+    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const result = await c.callTool({
+      name: "kweli_overpass_lookup",
+      arguments: { bbox: [-17.829, 31.05, -17.827, 31.052] },
+    });
+    expect(result.isError).toBe(true);
+    expect(text(result)).toContain("turning Kweli away");
+    expect(text(result)).not.toContain("406");
+    expect(log).toHaveBeenCalledWith(
+      expect.stringContaining("Overpass 406 (refused): Not Acceptable"),
+    );
+  });
+
+  it("logs an Overpass lookup that gets no answer in time", async () => {
+    const c = await connect();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => {
+        throw new DOMException("too slow", "TimeoutError");
+      }),
+    );
+    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const result = await c.callTool({
+      name: "kweli_overpass_lookup",
+      arguments: { bbox: [-17.829, 31.05, -17.827, 31.052] },
+    });
+    expect(result.isError).toBe(true);
+    expect(text(result)).toContain("did not answer within 25s");
+    expect(log).toHaveBeenCalledWith(
+      expect.stringContaining("no answer from Overpass within 25s"),
+    );
   });
 
   it("paginates kweli_search_places with has_more / next_offset and matching structuredContent", async () => {
