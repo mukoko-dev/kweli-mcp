@@ -29,8 +29,8 @@ export function buildClient(uri: string): MongoClient {
   const options: MongoClientOptions = {
     appName: "fundi/cloudflare-worker",
     // One connection to each server, opened as soon as the server is known.
-    // Opening one costs several round trips to Cape Town, about 1.2 s from
-    // where Claude's calls arrive (2026-12-23); a read on an open one costs
+    // Opening one costs several round trips to the database, about 1.2 s
+    // from Washington to Cape Town (2026-12-23); a read on an open one costs
     // one. With room to grow, the pool opens another for each read that finds
     // none free, and that read waits for it. So does the first read on the
     // second replica. This way a read finds a connection open or on its way,
