@@ -37,6 +37,9 @@ All notable changes to this repository are documented here. The format follows
 - **Reads open one database connection per server, up front.** A request used
   to open more as it went, up to five a server, and each made its read wait
   for a new sign-in to the database.
+- **The Worker runs beside the database.** It ran beside the caller, so every
+  trip to the database crossed the Atlantic. `placement.region` has to change
+  with the cluster's region.
 - **The places card is more compact.** The map is smaller and the place cards
   lie over its lower part. What a card leaves out opens underneath when it is
   selected, and closes when it is selected again. Directions and Call are icon

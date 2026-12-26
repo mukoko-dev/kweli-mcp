@@ -11,6 +11,12 @@
   "compatibility_date": "2025-04-01",
   "compatibility_flags": ["nodejs_compat"],
 
+  // Run beside the database, not beside the caller. A read costs several round
+  // trips, and Claude's calls arrive in Washington while the MongoDB cluster is
+  // in AWS Cape Town. This must name the cluster's region: change it when the
+  // cluster moves, or every read crosses an ocean again.
+  "placement": { "region": "aws:af-south-1" },
+
   // The MCP endpoint is stateless (the SDK v2 handler, one server per
   // request). It used to be KweliMcp, a Cloudflare Agent Durable Object
   // holding one MCP session each; v2 deletes that class. The objects held
