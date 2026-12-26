@@ -3,9 +3,10 @@
  * render for `kweli_search_places` results. A small map with numbered pins,
  * and the place cards laid over its lower part; each card names the place's
  * category, area and Bundu tier, says what is on there next, and gives
- * directions in one tap. Selecting a place calls `kweli_get_place` back
- * through the host and opens the rest underneath: who runs it and its upcoming
- * events, when they are linked to it. Selecting it again closes that.
+ * directions in the maps app the person picks. Selecting a place calls
+ * `kweli_get_place` back through the host and opens the rest underneath: who
+ * runs it and its upcoming events, when they are linked to it. Selecting it
+ * again closes that.
  *
  * It is drawn inside a chat, mostly on a phone, so height is what it spends
  * least of. The map's credit and zoom buttons sit at its top, and the pins are
@@ -30,7 +31,7 @@
  */
 
 import { KWELI_SITE } from "./links";
-import { DIRECTIONS_URL } from "./place-context";
+import { MAPS_APPS } from "./place-context";
 
 export const PLACES_APP_URI = "ui://kweli/places-map.html";
 export const PLACES_APP_MIME = "text/html;profile=mcp-app";
@@ -177,7 +178,8 @@ export const PLACES_APP_HTML = `<!doctype html>
   .taps { display: flex; gap: 9px; }
   /* Drawn at 36px; the pseudo-element makes the 45px that a finger needs. */
   .tap { position: relative; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 999px;
-    border: 1px solid var(--line); background: var(--bg); color: var(--fg); text-decoration: none; cursor: pointer; }
+    padding: 0; border: 1px solid var(--line); background: var(--bg); color: var(--fg); text-decoration: none; cursor: pointer; }
+  .tap[aria-expanded="true"] { background: var(--brand); color: var(--brand-fg); border-color: var(--brand); }
   .tap::after { content: ""; position: absolute; inset: -5.5px; }
   .tier { display: flex; width: fit-content; align-items: center; gap: 5px; padding: 2px 9px; border-radius: 999px; white-space: nowrap;
     font-size: 14px; font-weight: 600; background: var(--surface); color: var(--fg); }
@@ -185,6 +187,11 @@ export const PLACES_APP_HTML = `<!doctype html>
   .tier[data-t="2"] { background: var(--t2); color: var(--t2-fg); }
   .tier[data-t="3"] { background: var(--t3); color: var(--t3-fg); }
   .tier[data-t="4"] { background: var(--t4); color: var(--t4-fg); }
+  .ways { border-top: 1px solid var(--line); padding: 14px; }
+  .ways[hidden] { display: none; }
+  .ways h4 { margin: 0 0 9px; font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
+  .apps { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 9px; }
+  .apps .btn { justify-content: center; }
   .detail { border-top: 1px solid var(--line); padding: 14px; display: none; }
   .detail.open { display: block; }
   .full { margin-bottom: 7px; font: 600 17px/1.3 var(--font-serif, "Noto Serif", Georgia, serif); }
@@ -225,6 +232,7 @@ export const PLACES_APP_HTML = `<!doctype html>
     <div id="map" role="region" aria-label="Map of these places"></div>
     <div class="row" id="row" role="list"></div>
   </div>
+  <div class="ways" id="ways" role="group" aria-labelledby="ways-to" hidden></div>
   <div class="detail" id="detail" role="region" aria-live="polite"></div>
   <div class="note" id="note" role="status" hidden></div>
 </div>
@@ -358,9 +366,46 @@ export const PLACES_APP_HTML = `<!doctype html>
   function addTaps(parent, p) {
     var tel = String(p.phone || "").replace(/[^+0-9]/g, "");
     if (tel) parent.appendChild(tap("Call " + p.name + " on " + p.phone, "i-phone", "tel:" + tel));
-    if (p.lat != null && p.lng != null)
-      parent.appendChild(tap("Directions to " + p.name, "i-route", "${DIRECTIONS_URL}" + p.lat + "," + p.lng));
+    if (p.lat == null || p.lng == null) return;
+    var to = "Directions to " + p.name;
+    var b = el("button", "tap way"); b.type = "button";
+    b.setAttribute("aria-label", to); b.title = to;
+    b.setAttribute("aria-expanded", "false"); b.setAttribute("aria-controls", "ways");
+    b.appendChild(icon("i-route"));
+    b.onclick = function () { if (b === asked) closeWays(); else openWays(b, to, p); };
+    parent.appendChild(b);
   }
+
+  // ---- directions: the person picks the maps app, underneath the cards ----
+
+  var MAPS_APPS = ${JSON.stringify(MAPS_APPS)};
+  var asked = null;
+  function closeWays() {
+    if (asked) asked.setAttribute("aria-expanded", "false");
+    asked = null;
+    document.getElementById("ways").hidden = true;
+  }
+  function openWays(button, to, p) {
+    closeWays(); say("");
+    asked = button;
+    button.setAttribute("aria-expanded", "true");
+    var ways = document.getElementById("ways"), apps = el("div", "apps");
+    ways.textContent = "";
+    var title = el("h4", null, to); title.id = "ways-to";
+    ways.appendChild(title);
+    MAPS_APPS.forEach(function (m) {
+      apps.appendChild(link(m.name, null, m.url.replace("{at}", p.lat + "," + p.lng)
+        .replace("{name}", function () { return encodeURIComponent(p.name); })));
+    });
+    ways.appendChild(apps);
+    ways.hidden = false;
+    apps.firstChild.focus({ preventScroll: true });
+  }
+  document.addEventListener("keydown", function (ev) {
+    if (ev.key !== "Escape" || !asked) return;
+    var button = asked;
+    closeWays(); button.focus();
+  });
 
   // ---- cards and details ----
 
@@ -407,7 +452,7 @@ export const PLACES_APP_HTML = `<!doctype html>
 
   function mark(id) {
     selected = id;
-    say("");
+    say(""); closeWays();
     Array.prototype.forEach.call(document.querySelectorAll(".place"), function (c) {
       var on = c.getAttribute("data-id") === id;
       c.classList.toggle("on", on);
@@ -537,7 +582,7 @@ export const PLACES_APP_HTML = `<!doctype html>
 
   function render(data) {
     places = (data && data.places) || [];
-    hideMap(); selected = null;
+    hideMap(); selected = null; closeWays();
     document.getElementById("detail").classList.remove("open");
     var title = "Places";
     if (data && data.query && data.city) title = "\\u201c" + data.query + "\\u201d in " + data.city;

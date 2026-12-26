@@ -86,6 +86,9 @@ All notable changes to this repository are documented here. The format follows
   `/mcp/place-icon/<host>`, which fetches it from the site once and keeps it at
   the edge for a week. The site is treated as untrusted
   (`apps/mcp/src/place-icon.ts`), and a card without an icon looks as before.
+- **Directions in the maps app the person picks.** The card's directions button
+  now offers Google Maps, Apple Maps, Waze and Maps.me underneath, by the web
+  link each documents. `directionsUrl` in `kweli_get_place` stays Google Maps.
 - `apps/mcp/test/sdk-server.test.ts`: 15 tests that drive the server through
   the SDK's own `Client` (tools/list, pagination, structured results, errors,
   legacy aliases, Origin, 405, the anonymous 401 with `resource_metadata`).
@@ -98,8 +101,7 @@ All notable changes to this repository are documented here. The format follows
   and `kweli_get_place` now carry the area, country and category a place points
   at, its tier in words (`tierName`), its Plus Code and a directions link, and
   the description Fundi writes to `content.description`. The card shows the
-  place's own Bundu tier, gives directions in one tap, and draws its map with
-  Nyuchi Maps in place of Leaflet and OpenStreetMap's tile servers.
+  place's own Bundu tier, gives directions, and draws its map with Nyuchi Maps in place of Leaflet and OpenStreetMap's tile servers.
 - **Kweli links open the place's page.** `https://kweli.mukoko.com/bars/<id>`
   has no locale and answered 404; `url` is now the canonical page.
 - **The Kweli MCP can read the graph again.** The deployed worker had no

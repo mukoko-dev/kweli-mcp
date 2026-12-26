@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { VERIFICATION_TIERS } from "@kweli-mcp/mongo";
+import { MAPS_APPS } from "../src/place-context";
 import {
   MAPLIBRE,
   NYUCHI_MAPS,
@@ -72,6 +73,14 @@ describe("places map view", () => {
   it("names who runs a place and lists its events", () => {
     for (const part of ["Run by ", "Coming up here", "p.events", "s.events"])
       expect(PLACES_APP_HTML).toContain(part);
+  });
+
+  it("offers directions in the maps app the person picks", () => {
+    for (const m of MAPS_APPS) expect(PLACES_APP_HTML).toContain(m.url);
+    // Underneath the cards, so the card itself stays as short as it was.
+    const at = (part: string) => PLACES_APP_HTML.indexOf(part);
+    expect(at('id="row"')).toBeLessThan(at('id="ways"'));
+    expect(at('id="ways"')).toBeLessThan(at('id="detail"'));
   });
 
   it("shows a place's icon, and drops it when it does not load", () => {

@@ -258,13 +258,39 @@ export async function placeContexts(
 }
 
 /**
- * Directions to a point: append `lat,lng`. Nyuchi Maps draws maps but has no
- * routing yet, so this is Google Maps' documented cross-platform link: it
- * opens the app on a phone and the site elsewhere, and needs no key.
+ * The maps apps a person can take a place to. Nyuchi Maps draws maps but has
+ * no routing yet, so directions leave for one of these. Each is the web link
+ * the app documents: it opens the app where it is installed and the app's site
+ * elsewhere, and needs no key. A link in the app's own scheme (`waze://`) would
+ * do nothing without the app.
+ *
+ * `{at}` stands for `lat,lng` and `{name}` for the place's encoded name.
  */
-export const DIRECTIONS_URL =
-  "https://www.google.com/maps/dir/?api=1&destination=";
+export const MAPS_APPS = [
+  {
+    // https://developers.google.com/maps/documentation/urls/get-started
+    name: "Google Maps",
+    url: "https://www.google.com/maps/dir/?api=1&destination={at}",
+  },
+  {
+    // https://developer.apple.com/documentation/mapkit/unified-map-urls
+    name: "Apple Maps",
+    url: "https://maps.apple.com/directions?destination={at}",
+  },
+  {
+    // https://developers.google.com/waze/deeplinks
+    name: "Waze",
+    url: "https://waze.com/ul?ll={at}&navigate=yes&utm_source=kweli",
+  },
+  {
+    // https://github.com/mapsme/api-android/wiki/Deeplinks: a pin to route to.
+    // Its route link wants a start as well, which the card doesn't know.
+    name: "Maps.me",
+    url: "https://dlink.maps.me/map?v=1&ll={at}&n={name}",
+  },
+] as const;
 
+/** Google Maps, as `kweli_get_place` has always given it. */
 export function directionsUrl(lat: number, lng: number): string {
-  return `${DIRECTIONS_URL}${lat},${lng}`;
+  return MAPS_APPS[0].url.replace("{at}", `${lat},${lng}`);
 }
