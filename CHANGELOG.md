@@ -5,6 +5,14 @@ All notable changes to this repository are documented here. The format follows
 
 ## [Unreleased]
 
+### Security
+
+- **A hidden place reads as missing everywhere** ([#111](https://github.com/mukoko-dev/kweli-mcp/issues/111)). `kweli_get_place`,
+  `kweli_get_verification`, `kweli_get_organization` and
+  `kweli_list_recent_places` still answered for a place Kweli had taken down,
+  such as a private home from the map import. They now follow the rule search
+  already did: `isActive: false`, or archived, is not shown.
+
 ### Changed
 
 - The Worker's logs, traces and issues are on. A trace covers one request in

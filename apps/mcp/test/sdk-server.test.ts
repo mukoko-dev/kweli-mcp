@@ -467,6 +467,49 @@ describe("Kweli MCP through the SDK client", () => {
     expect(outOfRange.isError).toBe(true);
   });
 
+  it("reads a hidden place, and the organization named after it, as missing", async () => {
+    const home = {
+      ...PLACES[0],
+      _id: "home-1",
+      name: "A private home",
+      slug: "a-private-home",
+      ownerEntityId: "org-home",
+      sourceProvenance: { dataOrigin: "osm" },
+      isActive: false,
+    };
+    const shown = { ...home, _id: "shop-1", name: "Corner shop", slug: "s" };
+    const h = createKweliMcpHandler({
+      mongo: async () =>
+        fakeMongo({
+          places: {
+            ...DATA.places,
+            places: [home, { ...shown, isActive: true }],
+          },
+          entity: {
+            entities: [{ _id: "org-home", name: "A home", isActive: false }],
+          },
+        }),
+    });
+    const c = await connect((r) => h.fetch(r, ENV, CTX));
+    for (const [name, args] of [
+      ["kweli_get_place", { id: "home-1" }],
+      ["kweli_get_place", { id: "a-private-home" }],
+      ["kweli_get_verification", { placeId: "home-1" }],
+      ["kweli_get_verification", { entityId: "org-home" }],
+      ["kweli_get_organization", { id: "org-home" }],
+    ] as const) {
+      const r = await c.callTool({ name, arguments: args });
+      expect(r.isError, name).toBe(true);
+      expect(text(r)).not.toContain("A private home");
+    }
+    for (const name of ["kweli_search_places", "kweli_list_recent_places"]) {
+      const r = await c.callTool({ name, arguments: {} });
+      expect(r.isError, name).toBeFalsy();
+      expect(text(r), name).toContain("Corner shop");
+      expect(text(r), name).not.toContain("A private home");
+    }
+  });
+
   it("computes a Plus Code", async () => {
     const r = await (
       await connect()
