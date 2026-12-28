@@ -54,6 +54,48 @@ export const ALL_CATEGORIES = Object.keys(CATEGORY_FILTERS);
 
 const USER_AGENT = "Mukoko-Platform/1.0 (hello@nyuchi.com)";
 
+/** Run time a query declares when the caller names none, in seconds. */
+const DEFAULT_QUERY_TIMEOUT_S = 60;
+/** Overpass is out of slots or capacity for the moment; asking again can work. */
+const BUSY_STATUSES = new Set([429, 502, 503, 504]);
+/** Overpass has turned this client away; asking again only makes it worse. */
+const REFUSED_STATUSES = new Set([401, 403, 406]);
+const MAX_RETRY_WAIT_MS = 5_000;
+const DEFAULT_RETRY_WAIT_MS = 2_000;
+
+export type OverpassFailure = "busy" | "refused" | "query-limit" | "other";
+
+/** Why Overpass gave no answer. The message is for logs, not for people. */
+export class OverpassError extends Error {
+  override name = "OverpassError";
+  readonly failure: OverpassFailure;
+  readonly status: number;
+
+  constructor(failure: OverpassFailure, status: number, detail: string) {
+    super(`Overpass ${status} (${failure}): ${detail}`);
+    this.failure = failure;
+    this.status = status;
+  }
+}
+
+/** The start of an Overpass error page as one line of plain text. */
+function errorDetail(body: string): string {
+  return body
+    .replace(/<style[\s\S]*?<\/style>/gi, " ")
+    .replace(/<[^>]*>/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 300);
+}
+
+/** How long to wait before the one retry: what the server asks for, bounded. */
+function retryWaitMs(res: Response): number {
+  const header = res.headers.get("retry-after");
+  const seconds = header === null ? NaN : Number(header);
+  if (!Number.isFinite(seconds) || seconds < 0) return DEFAULT_RETRY_WAIT_MS;
+  return Math.min(seconds * 1000, MAX_RETRY_WAIT_MS);
+}
+
 function resolveFilters(categories: string[] | "all"): CategoryFilter[] {
   const keys = categories === "all" ? ALL_CATEGORIES : categories;
   const filters: CategoryFilter[] = [];
@@ -71,6 +113,7 @@ function resolveFilters(categories: string[] | "all"): CategoryFilter[] {
 export function buildOverpassQuery(
   bbox: Bbox,
   categories: string[] | "all",
+  timeoutSeconds = DEFAULT_QUERY_TIMEOUT_S,
 ): string {
   const { s, w, n, e } = bbox;
   const box = `${s},${w},${n},${e}`;
@@ -81,7 +124,7 @@ export function buildOverpassQuery(
     lines.push(`  node${sel}(${box});`);
     lines.push(`  way${sel}(${box});`);
   }
-  return `[out:json][timeout:60];\n(\n${lines.join("\n")}\n);\nout tags center;`;
+  return `[out:json][timeout:${timeoutSeconds}];\n(\n${lines.join("\n")}\n);\nout tags center;`;
 }
 
 interface OverpassElement {
@@ -96,6 +139,11 @@ interface OverpassElement {
 export interface OverpassDeps {
   endpoint: string;
   fetchImpl?: typeof fetch;
+  /**
+   * The run time the query declares. Overpass admits a query by what it
+   * declares, so ask for no more than the caller will wait.
+   */
+  queryTimeoutSeconds?: number;
 }
 
 export async function overpassLookup(
@@ -103,20 +151,47 @@ export async function overpassLookup(
   bbox: Bbox,
   categories: string[] | "all",
 ): Promise<OsmFeature[]> {
-  const query = buildOverpassQuery(bbox, categories);
+  const query = buildOverpassQuery(bbox, categories, deps.queryTimeoutSeconds);
   const doFetch = deps.fetchImpl ?? fetch;
-  const res = await doFetch(deps.endpoint, {
-    method: "POST",
-    headers: {
-      "content-type": "application/x-www-form-urlencoded",
-      "user-agent": USER_AGENT,
-    },
-    body: `data=${encodeURIComponent(query)}`,
-  });
-  if (!res.ok) {
-    throw new Error(`Overpass ${res.status}: ${await res.text()}`);
+  const ask = () =>
+    doFetch(deps.endpoint, {
+      method: "POST",
+      headers: {
+        accept: "application/json, */*;q=0.1",
+        "content-type": "application/x-www-form-urlencoded",
+        "user-agent": USER_AGENT,
+      },
+      body: `data=${encodeURIComponent(query)}`,
+    });
+
+  let res = await ask();
+  if (BUSY_STATUSES.has(res.status)) {
+    const wait = retryWaitMs(res);
+    await res.body?.cancel();
+    await new Promise((resolve) => setTimeout(resolve, wait));
+    res = await ask();
   }
-  const data = (await res.json()) as { elements?: OverpassElement[] };
+  if (!res.ok) {
+    const failure = BUSY_STATUSES.has(res.status)
+      ? "busy"
+      : REFUSED_STATUSES.has(res.status)
+        ? "refused"
+        : "other";
+    throw new OverpassError(failure, res.status, errorDetail(await res.text()));
+  }
+  const data = (await res.json()) as {
+    elements?: OverpassElement[];
+    remark?: string;
+  };
+  // A query that runs out of time or memory still answers 200, with a remark
+  // and an empty or partial list. Passing that on would read as "nothing here".
+  if (data.remark?.includes("runtime error")) {
+    throw new OverpassError(
+      "query-limit",
+      res.status,
+      errorDetail(data.remark),
+    );
+  }
   const out: OsmFeature[] = [];
   for (const el of data.elements ?? []) {
     const lat = el.lat ?? el.center?.lat;
