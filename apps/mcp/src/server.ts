@@ -416,7 +416,26 @@ const ENTITY_PROJECTION = {
   "sourceProvenance.legacyId": 1,
 } as const;
 
-interface PlaceDoc extends PlaceRef, LinkedPlaceRef {
+interface Hideable {
+  isActive?: boolean | null;
+  status?: string | null;
+}
+
+/**
+ * A record Kweli has taken down, such as a private home that came in with the
+ * map import. By id or slug it reads as missing, as it does on Kweli itself.
+ * The flag alone decides: a record that never had one is shown.
+ */
+const isHidden = (doc: Hideable): boolean =>
+  doc.isActive === false || doc.status === "archived";
+
+/** The same rule as `isHidden`, for a list. */
+const SHOWN = {
+  isActive: { $ne: false },
+  status: { $ne: "archived" },
+} as const;
+
+interface PlaceDoc extends PlaceRef, LinkedPlaceRef, Hideable {
   name: string;
   placeType?: string[];
   description?: string;
@@ -440,7 +459,7 @@ interface PlaceDoc extends PlaceRef, LinkedPlaceRef {
   media?: { coverImage?: string; image?: string[]; logo?: string };
 }
 
-interface EntityDoc {
+interface EntityDoc extends Hideable {
   _id: string;
   name: string;
   legalName?: string;
@@ -809,6 +828,7 @@ export function createKweliServer(deps: KweliDeps): McpServer {
         const client = await mongo();
         const places = client.db(DB.places).collection(COLLECTION.places);
         const filter: Record<string, unknown> = {
+          ...SHOWN,
           "sourceProvenance.dataOrigin": "osm",
         };
         if (near) {
@@ -1168,7 +1188,7 @@ export function createKweliServer(deps: KweliDeps): McpServer {
     },
     guarded("kweli_search_places", async ({ query, city, limit, offset }) => {
       const client = await mongo();
-      const filter: Record<string, unknown> = { isActive: { $ne: false } };
+      const filter: Record<string, unknown> = { ...SHOWN };
       if (query) filter.name = { $regex: escapeRegex(query), $options: "i" };
       if (city)
         Object.assign(
@@ -1239,7 +1259,7 @@ export function createKweliServer(deps: KweliDeps): McpServer {
       const doc =
         (await col.findOne({ _id: id }, { maxTimeMS })) ??
         (await col.findOne({ slug: id }, { maxTimeMS }));
-      if (!doc) {
+      if (!doc || isHidden(doc)) {
         throw new ToolError(
           `kweli_get_place: no place with id or slug '${id}'. Find it with kweli_search_places first.`,
         );
@@ -1304,7 +1324,7 @@ export function createKweliServer(deps: KweliDeps): McpServer {
       const doc =
         (await entities.findOne({ _id: id }, { maxTimeMS })) ??
         (await entities.findOne({ slug: id }, { maxTimeMS }));
-      if (!doc) {
+      if (!doc || isHidden(doc)) {
         throw new ToolError(
           `kweli_get_organization: no organization with id or slug '${id}'. A place's owner id is in kweli_get_place's result.`,
         );
@@ -1368,7 +1388,7 @@ export function createKweliServer(deps: KweliDeps): McpServer {
           .db(DB.entity)
           .collection<EntityDoc>(COLLECTION.entities)
           .findOne({ _id: entityId }, { maxTimeMS });
-        if (!doc) {
+        if (!doc || isHidden(doc)) {
           throw new ToolError(
             `kweli_get_verification: no organization with id '${entityId}'.`,
           );
@@ -1387,7 +1407,7 @@ export function createKweliServer(deps: KweliDeps): McpServer {
         .db(DB.places)
         .collection<PlaceDoc>(COLLECTION.places)
         .findOne({ _id: placeId! }, { maxTimeMS });
-      if (!doc) {
+      if (!doc || isHidden(doc)) {
         throw new ToolError(
           `kweli_get_verification: no place with id '${placeId}'. Find it with kweli_search_places first.`,
         );
