@@ -172,14 +172,15 @@ export const PLACES_APP_HTML = `<!doctype html>
     font: 600 15px/1 inherit; font-family: inherit; box-shadow: 0 1px 4px rgba(0,0,0,.3); cursor: pointer; position: relative; }
   .pin::after { content: ""; position: absolute; inset: -9px; }
   .pin.on { background: var(--brand); color: var(--brand-fg); border-color: var(--brand); }
-  .row { position: relative; z-index: 1; display: flex; gap: 9px; overflow-x: auto; scroll-snap-type: x mandatory; overscroll-behavior-x: contain;
+  /* No scroll snapping: on an iPhone it takes the speed out of a swipe (webkit.org/b/243582). */
+  .row { position: relative; z-index: 1; display: flex; gap: 9px; overflow-x: auto; overscroll-behavior-x: contain;
     padding: 7px 14px 14px; scrollbar-width: thin; scrollbar-color: var(--muted) transparent; }
   /* With a mouse only the cards take clicks, so the map between them stays in reach. Never where
      a finger swipes: an iPhone doesn't scroll what has no pointer events (webkit.org/b/183870). */
   @media (hover: hover) and (pointer: fine) { .row { pointer-events: none; } }
   .nomap .row { padding-top: 14px; }
   .place { flex: 0 0 auto; width: min(310px, 84vw); padding: 14px; display: flex; flex-direction: column; gap: 7px; pointer-events: auto;
-    border-radius: var(--radius-card); border: 1px solid var(--line); background: var(--bg); scroll-snap-align: center; }
+    border-radius: var(--radius-card); border: 1px solid var(--line); background: var(--bg); }
   .place:only-child { flex: 1 1 auto; max-width: 420px; }
   #app:not(.nomap) .place { box-shadow: 0 1px 4px rgba(0,0,0,.3); }
   .place.on, #app .place.on { border-color: var(--brand); box-shadow: 0 0 0 1px var(--brand); }
@@ -569,7 +570,7 @@ export const PLACES_APP_HTML = `<!doctype html>
   // ---- swiping: with a place open, the one swiped to opens in its stead ----
 
   var row = document.getElementById("row"), swiped = false, held = false, still;
-  function settle() { clearTimeout(still); still = setTimeout(follow, 150); }
+  function settle() { clearTimeout(still); still = setTimeout(follow, 100); }
   function follow() {
     if (held || !swiped) return;
     swiped = false;

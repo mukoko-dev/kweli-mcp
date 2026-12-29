@@ -97,6 +97,7 @@ describe("places map view", () => {
     const styles = PLACES_APP_HTML.replace(/@media[^{]*\{.*\}\s*\}/g, "");
     expect(styles).toMatch(/\.row \{[^}]*overflow-x: auto/);
     expect(styles).not.toMatch(/\.row \{[^}]*pointer-events/);
+    expect(styles).not.toContain("scroll-snap");
   });
 
   it("shows a place's icon, and drops it when it does not load", () => {
