@@ -148,7 +148,7 @@ for (const width of [320, 390]) {
     page,
   }, info) => {
     await page.setViewportSize({ width, height: 760 });
-    // Even where the app says that it has full screen: a phone can grant it and show nothing.
+    // Even where the app says that it has full screen, which this host does.
     const host = await openCard(page);
     const button = host.card.locator("#larger");
     await show(host, { ...RESULTS.many, query: "pharmacy & more" });

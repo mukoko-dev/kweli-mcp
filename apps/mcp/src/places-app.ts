@@ -9,9 +9,9 @@
  * again closes that.
  *
  * It is drawn inside a chat, mostly on a phone, so height is what it spends
- * least of. Its button asks for full screen, where the map is taller. A phone
- * can say yes to that and then show nothing, so there the button opens the same
- * search on Kweli's website, as it does wherever full screen isn't given. The
+ * least of. Its button asks for full screen, where the map is taller. Phones
+ * may not offer that, so there the button opens the same search on Kweli's
+ * website, as it does wherever full screen isn't given. The
  * map's credit and zoom buttons sit at its top, and the pins are fitted into
  * the part the cards leave open.
  *
