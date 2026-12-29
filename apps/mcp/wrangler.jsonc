@@ -32,6 +32,9 @@
     },
   ],
 
+  // The id of the running version, which every answer carries (src/index.ts).
+  "version_metadata": { "binding": "CF_VERSION_METADATA" },
+
   // Read-only from this worker's side: Fundi Places writes it,
   // task_status/task_records here just read it.
   "d1_databases": [

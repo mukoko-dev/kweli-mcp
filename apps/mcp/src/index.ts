@@ -75,7 +75,7 @@ function mountFor(origin: string, basePath: string): Mount {
   return mount;
 }
 
-export default {
+const worker = {
   async fetch(
     request: Request,
     env: Env,
@@ -175,5 +175,23 @@ export default {
     }
 
     return provider.fetch(request, env, ctx);
+  },
+};
+
+export default {
+  /**
+   * Every answer names the version that gave it, so the check before a release
+   * knows that it asked the new one (.github/workflows/release.yml).
+   */
+  async fetch(
+    request: Request,
+    env: Env,
+    ctx: ExecutionContext,
+  ): Promise<Response> {
+    const answer = await worker.fetch(request, env, ctx);
+    if (!env.CF_VERSION_METADATA) return answer;
+    const named = new Response(answer.body, answer);
+    named.headers.set("x-worker-version", env.CF_VERSION_METADATA.id);
+    return named;
   },
 };

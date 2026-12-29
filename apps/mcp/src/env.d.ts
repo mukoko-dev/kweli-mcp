@@ -26,6 +26,8 @@ declare global {
     // Extra browser Origin hostnames allowed on the MCP endpoint
     // (comma-separated). The request's own host and kweli.mukoko.com always are.
     MCP_ALLOWED_ORIGINS?: string;
+    /** Which deployed version this is; answers carry its id (index.ts). */
+    CF_VERSION_METADATA?: WorkerVersionMetadata;
     DB: D1Database;
     OAUTH_KV: KVNamespace;
     // Per-IP limit on the anonymous door (public-gate.ts); skipped if unbound.

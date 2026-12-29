@@ -1,5 +1,5 @@
 {
-  "client_id": "https://raw.githubusercontent.com/mukoko-dev/kweli-mcp/claude/release-gate/connector-check-client.json",
+  "client_id": "https://raw.githubusercontent.com/mukoko-dev/kweli-mcp/main/connector-check-client.json",
   "client_name": "Mukoko connector check",
   "client_uri": "https://kweli.mukoko.com",
   "redirect_uris": ["https://claude.ai/api/mcp/auth_callback"],

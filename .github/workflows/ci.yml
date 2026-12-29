@@ -1,8 +1,8 @@
 name: CI
 
 on:
-  push:
-    branches: [main]
+  # On main, the release calls this and waits for it (release.yml).
+  workflow_call:
   # Merge queue: required checks must also run on the queue's merge group, or
   # queued PRs wait 60 minutes and drop out.
   merge_group:
