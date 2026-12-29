@@ -7,6 +7,12 @@ All notable changes to this repository are documented here. The format follows
 
 ### Changed
 
+- **Kweli in numbers is a card.** `kweli_get_open_stats` now draws the places,
+  countries, organizations and verified records Kweli lists, each with what it
+  counts, and the countries with the most places. It counts only what people
+  can find, names countries instead of giving ids, counts a city once however
+  it is spelt, and gives the places that name no city as `placesWithoutCity`
+  instead of as a city called null.
 - The Worker's logs, traces and issues are on. A trace covers one request in
   ten, and stored addresses keep no query, because one can carry a sign-in
   code or an email.

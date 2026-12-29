@@ -50,6 +50,7 @@ import {
 } from "@kweli-mcp/skills";
 import type { Tracer } from "@kweli-mcp/telemetry";
 import { KWELI_HELP, KWELI_ICONS, KWELI_SITE } from "./links";
+import { openStats } from "./open-stats";
 import { websiteIconUrl } from "./place-icon";
 import {
   cardMayLoad,
@@ -58,6 +59,7 @@ import {
   PLACES_APP_MIME,
   PLACES_APP_URI,
 } from "./places-app";
+import { STATS_APP_CSP, STATS_APP_HTML, STATS_APP_URI } from "./stats-app";
 import {
   cityFilter,
   directionsUrl,
@@ -1437,92 +1439,86 @@ export function createKweliServer(deps: KweliDeps): McpServer {
     }),
   );
 
+  // Kweli in numbers, drawn from kweli_get_open_stats (see ./stats-app.ts).
+  const statsUiMeta = { ui: { csp: STATS_APP_CSP, prefersBorder: false } };
+  server.registerResource(
+    "stats",
+    STATS_APP_URI,
+    {
+      title: "Kweli in numbers",
+      description:
+        "Card of kweli_get_open_stats: how many places, countries and organizations Kweli lists, and how many are verified.",
+      mimeType: PLACES_APP_MIME,
+      _meta: statsUiMeta,
+    },
+    async () => ({
+      contents: [
+        {
+          uri: STATS_APP_URI,
+          mimeType: PLACES_APP_MIME,
+          text: STATS_APP_HTML,
+          _meta: statsUiMeta,
+        },
+      ],
+    }),
+  );
+
+  const tierCounts = z.array(
+    z.object({ tier: z.number().int(), count: z.number().int() }),
+  );
   server.registerTool(
     "kweli_get_open_stats",
     {
-      title: "Get open graph statistics",
+      title: "Kweli in numbers",
       description:
-        "Open aggregates over the whole graph: total active places, the top 20 countries and top 10 " +
-        "cities by place count, and place and organization counts per verification tier.",
+        "How big Kweli is right now: the places and organizations it lists, the countries they are " +
+        "in, and how many are verified, with the top 20 countries and top 10 cities by place count " +
+        "and counts per verification tier. Counts what people can find on Kweli, not hidden records. " +
+        "`figures` says in words what each number counts.",
       inputSchema: z.object({}),
       outputSchema: z.object({
+        countedAt: z.string(),
+        figures: z.array(
+          z.object({
+            label: z.string(),
+            value: z.number().int(),
+            note: z.string(),
+          }),
+        ),
+        rankings: z.array(
+          z.object({
+            title: z.string(),
+            rows: z.array(
+              z.object({ name: z.string(), count: z.number().int() }),
+            ),
+          }),
+        ),
         totalPlaces: z.number().int(),
+        totalOrganizations: z.number().int(),
+        totalCountries: z.number().int(),
         byCountry: z.array(
           z.object({
             countryId: z.string().nullable(),
+            country: z.string().nullable(),
             count: z.number().int(),
           }),
         ),
         topCities: z.array(
-          z.object({ city: z.string().nullable(), count: z.number().int() }),
+          z.object({ city: z.string(), count: z.number().int() }),
         ),
-        placesByTier: z.array(
-          z.object({ tier: z.number().int(), count: z.number().int() }),
-        ),
-        organizationsByTier: z.array(
-          z.object({ tier: z.number().int(), count: z.number().int() }),
-        ),
+        placesWithoutCity: z
+          .number()
+          .int()
+          .describe("Places whose address names no city; not in topCities."),
+        placesByTier: tierCounts,
+        organizationsByTier: tierCounts,
       }),
       annotations: READ,
+      _meta: { ui: { resourceUri: STATS_APP_URI } },
     },
-    guarded("kweli_get_open_stats", async () => {
-      const client = await mongo();
-      const places = client.db(DB.places).collection(COLLECTION.places);
-      const entities = client.db(DB.entity).collection(COLLECTION.entities);
-      const active = { $match: { isActive: { $ne: false } } };
-      const byTier = [
-        {
-          $group: {
-            _id: { $ifNull: ["$bundu.verificationTier", 0] },
-            count: { $sum: 1 },
-          },
-        },
-        { $sort: { _id: 1 } },
-      ];
-      const [total, byCountry, topCities, placeTiers, orgTiers] =
-        await Promise.all([
-          places.countDocuments({ isActive: { $ne: false } }, { maxTimeMS }),
-          places
-            .aggregate(
-              [
-                active,
-                { $group: { _id: "$hierarchy.countryId", count: { $sum: 1 } } },
-                { $sort: { count: -1 } },
-                { $limit: 20 },
-              ],
-              { maxTimeMS },
-            )
-            .toArray(),
-          places
-            .aggregate(
-              [
-                active,
-                { $group: { _id: "$address.city", count: { $sum: 1 } } },
-                { $sort: { count: -1 } },
-                { $limit: 10 },
-              ],
-              { maxTimeMS },
-            )
-            .toArray(),
-          places.aggregate(byTier, { maxTimeMS }).toArray(),
-          entities.aggregate(byTier, { maxTimeMS }).toArray(),
-        ]);
-      const tiers = (rows: { _id: unknown; count: unknown }[]) =>
-        rows.map((r) => ({ tier: Number(r._id) || 0, count: Number(r.count) }));
-      return jsonResult({
-        totalPlaces: total,
-        byCountry: byCountry.map((r) => ({
-          countryId: (r._id as string | null) ?? null,
-          count: Number(r.count),
-        })),
-        topCities: topCities.map((r) => ({
-          city: (r._id as string | null) ?? null,
-          count: Number(r.count),
-        })),
-        placesByTier: tiers(placeTiers as never),
-        organizationsByTier: tiers(orgTiers as never),
-      });
-    }),
+    guarded("kweli_get_open_stats", async () =>
+      jsonResult(await openStats(await mongo(), SHOWN, maxTimeMS)),
+    ),
   );
 
   return server;

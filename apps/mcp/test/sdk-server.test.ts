@@ -79,8 +79,39 @@ function fakeMongo(data: Record<string, Record<string, Doc[]>>): MongoClient {
             rows().find((d) => matches(d, filter)) ?? null,
           countDocuments: async (filter: Doc) =>
             rows().filter((d) => matches(d, filter)).length,
-          aggregate: () => ({
-            toArray: async () => [{ _id: "country", count: rows().length }],
+          // The one shape the server asks for: a $match, then a count per group.
+          aggregate: ([match, group]: Doc[]) => ({
+            toArray: async () => {
+              const { _id } = group!.$group as { _id: Doc };
+              const read = (doc: Doc, expr: unknown): unknown =>
+                typeof expr === "string"
+                  ? expr
+                      .slice(1)
+                      .split(".")
+                      .reduce<unknown>(
+                        (v, k) => (v as Doc | undefined)?.[k],
+                        doc,
+                      )
+                  : "$ifNull" in (expr as Doc)
+                    ? (read(doc, ((expr as Doc).$ifNull as unknown[])[0]) ??
+                      ((expr as Doc).$ifNull as unknown[])[1])
+                    : Object.fromEntries(
+                        Object.entries(expr as Doc).map(([k, e]) => [
+                          k,
+                          read(doc, e),
+                        ]),
+                      );
+              const groups = new Map<string, { _id: unknown; count: number }>();
+              for (const doc of rows()) {
+                if (!matches(doc, match!.$match as Doc)) continue;
+                const id = read(doc, _id);
+                const key = JSON.stringify(id);
+                const seen = groups.get(key) ?? { _id: id, count: 0 };
+                seen.count++;
+                groups.set(key, seen);
+              }
+              return [...groups.values()];
+            },
           }),
         };
       },
@@ -809,6 +840,31 @@ describe("the MCP endpoint over HTTP", () => {
     );
     expect(metadata.token_endpoint).toBe("https://kweli.mukoko.com/mcp/token");
     expect(metadata.code_challenge_methods_supported).toEqual(["S256"]);
+  });
+
+  it("draws Kweli in numbers from the tool that names its card", async () => {
+    const c = await connect();
+    const { tools } = await c.listTools();
+    const tool = tools.find((t) => t.name === "kweli_get_open_stats")!;
+    const { resourceUri } = tool._meta!.ui as { resourceUri: string };
+    const { contents } = await c.readResource({ uri: resourceUri });
+    expect(contents[0]).toMatchObject({
+      uri: resourceUri,
+      mimeType: "text/html;profile=mcp-app",
+    });
+    const r = await c.callTool({ name: tool.name, arguments: {} });
+    expect(r.isError).toBeFalsy();
+    expect(r.structuredContent).toMatchObject({
+      totalPlaces: 25,
+      totalOrganizations: 1,
+      totalCountries: 1,
+      byCountry: [{ countryId: "zw", country: "Zimbabwe", count: 25 }],
+      topCities: [
+        { city: "Bulawayo", count: 13 },
+        { city: "Harare", count: 12 },
+      ],
+      placesWithoutCity: 0,
+    });
   });
 
   it("says plainly when the graph is not connected on a deployment", async () => {
