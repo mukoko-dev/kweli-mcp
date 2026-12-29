@@ -445,3 +445,18 @@ test("starts again from nothing, and shows the same places", async ({
   await expect.poll(() => layout(second)).toEqual(WHOLE);
   expect(second.heights.at(-1)).toBe(first.heights.at(-1));
 });
+
+test("asks the host to open the map's credits, and stays", async ({ page }) => {
+  const host = await openCard(page);
+  await show(host, RESULTS.many);
+  await expect(host.card.locator("#title")).not.toContainText("…");
+  // The map library, which writes these links, is out of reach here.
+  await host.card.locator("#map").evaluate((map) => {
+    const credit = document.createElement("a");
+    credit.href = "https://maps.nyuchi.com/";
+    map.append(credit);
+    credit.click();
+  });
+  await expect.poll(() => host.opened).toEqual(["https://maps.nyuchi.com/"]);
+  await expect(host.card.locator("#title")).toBeVisible();
+});

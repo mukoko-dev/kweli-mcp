@@ -2,6 +2,13 @@
 # (feat: minor, anything else patch). Replaces the staging release PR and
 # tag workflows; the versioning policy lives in nyuchi/.github (AGENTS.md,
 # Versioning). A MAJOR is only ever made by hand: run this with bump: major.
+#
+# Nothing goes live, and nothing is tagged, before the tests pass and the new
+# version has been used the way Claude uses it: signed in to as far as the
+# sign-in page, asked for places, and its card drawn at iPhone width
+# (nyuchi/.github, reusable-mcp-release.yml; settings in
+# .github/connector-check.json). This is the only way the kweli-mcp Worker is
+# deployed: Workers Builds must not deploy main, or it goes live unchecked.
 name: Release
 
 on:
@@ -13,12 +20,36 @@ on:
         description: "Override the bump: patch, minor or major. Empty decides from the PR title."
         type: string
         default: ""
+      direct:
+        description: "Deploy without the check before it. Only for a Durable Object change, which Cloudflare can't hold back."
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 jobs:
+  tests:
+    permissions:
+      contents: read
+    uses: ./.github/workflows/ci.yml
+
+  live:
+    needs: tests
+    permissions:
+      contents: read
+    uses: nyuchi/.github/.github/workflows/reusable-mcp-release.yml@be6d3a3bb07a0ad95487b645b74cb5265dec7138 # main, 2026-12-29
+    with:
+      worker: kweli-mcp
+      working-directory: apps/mcp
+      install: npm install --global pnpm@10.15.0 && pnpm install --frozen-lockfile
+      direct: ${{ inputs.direct || false }}
+    secrets:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+
   release:
+    needs: live
     permissions:
       contents: write
       pull-requests: read

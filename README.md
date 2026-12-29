@@ -167,8 +167,16 @@ Each app deploys independently — `wrangler deploy` from its own directory, or
 (`fundi-ingestion`, entrypoint `PlacesService`), so that worker must exist first.
 
 CI runs `pnpm type-check`, `pnpm test` and `pnpm build` on Node 22 for every
-push and pull request, plus the org lint gate. There is no deploy workflow;
-deploys are manual.
+pull request, plus the org lint gate.
+
+A merge to `main` puts `kweli-mcp` live (`release.yml`), once the tests pass and
+the new version has been used the way Claude uses it: uploaded with no traffic,
+checked on its real address, and only then switched live. The check is
+[mcp-check](https://github.com/nyuchi/.github/tree/main/.github/actions/mcp-check),
+its settings are in `.github/connector-check.json`, and a version that fails
+never goes live. `connector-watch.yml` runs it on the live address every six
+hours and keeps an issue open while it fails. The other Workers are deployed by
+hand.
 
 `CLAUDE.md` carries the full architecture notes but is deliberately untracked,
 so it will not be in your clone.

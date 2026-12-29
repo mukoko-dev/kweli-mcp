@@ -1,0 +1,12 @@
+{
+  "name": "Kweli",
+  "url": "https://kweli.mukoko.com/mcp",
+  "worker": "kweli-mcp",
+  "open": true,
+  "gated": "kweli_list_recent_places",
+  "read": {
+    "tool": "kweli_search_places",
+    "arguments": { "query": "museum", "city": "Harare" },
+    "expect": "museum"
+  }
+}
