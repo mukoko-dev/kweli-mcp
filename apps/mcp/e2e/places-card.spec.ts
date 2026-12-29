@@ -75,6 +75,8 @@ for (const width of [320, 390, 430, 768]) {
     test("grows and shrinks with what is opened in it", async ({ page }) => {
       const host = await openCard(page);
       await show(host, RESULTS.many);
+      // Its library is out of reach here, so the map folds away first.
+      await expect(host.card.locator("#app")).toHaveClass(/nomap/);
       await expect.poll(() => layout(host)).toEqual(WHOLE);
       const closed = host.heights.at(-1)!;
       await host.card.locator(".pick").first().click();

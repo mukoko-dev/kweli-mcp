@@ -76,9 +76,12 @@ export async function openCard(
   bridge.addEventListener("sizechange", ({ height }) => {
     if (height === undefined) return;
     heights.push(height);
-    void page.evaluate((h) => {
-      document.querySelector<HTMLElement>("#card")!.style.height = `${h}px`;
-    }, height);
+    page
+      .evaluate((h) => {
+        document.querySelector<HTMLElement>("#card")!.style.height = `${h}px`;
+      }, height)
+      // The last size can come as the test ends and its page closes.
+      .catch(() => undefined);
   });
   const ready = new Promise<void>((resolve) => {
     bridge.addEventListener("initialized", () => resolve());
