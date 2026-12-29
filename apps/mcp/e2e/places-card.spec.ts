@@ -402,6 +402,25 @@ test("a swipe moves to the next place, and the open one follows", async ({
   await page.screenshot({ path: info.outputPath("swipe.png"), fullPage: true });
 });
 
+test("the map's credit opens through the host, not in the card's place", async ({
+  page,
+}) => {
+  const host = await openCard(page);
+  await show(host, RESULTS.one);
+  // As the map's library writes it. The library isn't loaded here.
+  await host.card.locator("#app").evaluate((app) => {
+    app.classList.remove("nomap");
+    const a = document.createElement("a");
+    a.href = "https://maps.nyuchi.com/";
+    a.target = "_blank";
+    a.textContent = "Nyuchi Maps";
+    document.getElementById("map")!.appendChild(a);
+  });
+  await host.card.getByRole("link", { name: "Nyuchi Maps" }).tap();
+  await expect.poll(() => host.opened).toEqual(["https://maps.nyuchi.com/"]);
+  await expect(host.card.locator(".name").first()).toHaveText("Place 1");
+});
+
 test("without a street, the area comes before the code", async ({ page }) => {
   const host = await openCard(page, {}, { plusCode: "5GJG5XGJ+9W" });
   await show(host, RESULTS.one);

@@ -112,6 +112,9 @@ All notable changes to this repository are documented here. The format follows
 
 ### Fixed
 
+- **The credit on the places card's map opens through the app**
+  ([#126](https://github.com/mukoko-dev/kweli-mcp/issues/126)). A tap on it
+  put another website in the card's place.
 - **A swipe moves to the next place in the places card**
   ([#127](https://github.com/mukoko-dev/kweli-mcp/issues/127)). An iPhone
   didn't scroll the row of places at all. It now glides freely, without

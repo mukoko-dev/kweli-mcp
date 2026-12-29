@@ -702,6 +702,13 @@ export const PLACES_APP_HTML = `<!doctype html>
     });
     if (selected) select(selected, true);
   }
+  // The library writes the map's credit itself. Its links would open in the card's place.
+  document.getElementById("map").addEventListener("click", function (ev) {
+    var a = ev.target.closest && ev.target.closest("a[href]");
+    if (!a) return;
+    ev.preventDefault();
+    if (web(a.href)) go(a.href);
+  });
   // A host whose CSP refuses blob workers would leave the map blank.
   document.addEventListener("securitypolicyviolation", function (ev) {
     if (String(ev.blockedURI).indexOf("blob") === 0) hideMap();
