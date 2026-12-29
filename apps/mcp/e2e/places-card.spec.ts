@@ -42,13 +42,13 @@ async function show({ bridge }: Host, result: Record<string, unknown>) {
   await bridge.sendToolResult({ content: [], structuredContent: result });
 }
 
-/** Where the card sits in the iframe, and what of the page does not fit. */
+/** Where the card sits in the iframe, and how much of the page is cut off (below 0: left empty). */
 function layout(host: Host) {
   return host.card.locator("#app").evaluate((app) => {
-    const box = app.getBoundingClientRect();
+    const page = document.body.getBoundingClientRect();
     return {
-      top: box.top,
-      cut: Math.max(0, Math.ceil(box.bottom - window.innerHeight)),
+      top: app.getBoundingClientRect().top,
+      cut: Math.ceil(page.bottom) - window.innerHeight,
       sideways: document.documentElement.scrollWidth - window.innerWidth,
     };
   });
