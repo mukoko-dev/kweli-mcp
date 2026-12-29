@@ -29,6 +29,10 @@ export interface Host {
   card: FrameLocator;
   /** Every height the card asked for, in order. */
   heights: number[];
+  /** Every display mode the card asked for, in order. */
+  asked: string[];
+  /** Opens the card again from nothing, as a host does when it is scrolled back to. */
+  restart: () => Promise<Host>;
 }
 
 export async function openCard(
@@ -43,53 +47,74 @@ export async function openCard(
       : route.abort(),
   );
 
-  const transport: Transport = {
-    start: () => Promise.resolve(),
-    send: (message: Message) =>
-      page.evaluate((m) => {
-        const frame = document.querySelector<HTMLIFrameElement>("#card")!;
-        frame.contentWindow!.postMessage(m, location.origin);
-      }, message),
-    close: () => Promise.resolve(),
-  };
+  let current: Transport | undefined;
   await page.exposeFunction("toHost", (message: Message) =>
-    transport.onmessage?.(message),
+    current?.onmessage?.(message),
   );
   await page.goto(HOST_URL);
 
-  const heights: number[] = [];
-  const bridge = new AppBridge(
-    null,
-    { name: "test host", version: "1.0.0" },
-    { openLinks: {}, serverTools: {} },
-    {
-      hostContext: {
-        theme: "light",
-        displayMode: "inline",
-        availableDisplayModes: ["inline", "fullscreen"],
-        platform: "mobile",
-        ...context,
+  const start = async (): Promise<Host> => {
+    const transport: Transport = {
+      start: () => Promise.resolve(),
+      send: (message: Message) =>
+        page.evaluate((m) => {
+          const frame = document.querySelector<HTMLIFrameElement>("#card")!;
+          frame.contentWindow!.postMessage(m, location.origin);
+        }, message),
+      close: () => Promise.resolve(),
+    };
+    current = transport;
+
+    const heights: number[] = [];
+    const asked: string[] = [];
+    const bridge = new AppBridge(
+      null,
+      { name: "test host", version: "1.0.0" },
+      { openLinks: {}, serverTools: {} },
+      {
+        hostContext: {
+          theme: "light",
+          displayMode: "inline",
+          availableDisplayModes: ["inline", "fullscreen"],
+          platform: "mobile",
+          ...context,
+        },
       },
-    },
-  );
-  bridge.oncalltool = () => Promise.resolve({ content: [] });
-  bridge.addEventListener("sizechange", ({ height }) => {
-    if (height === undefined) return;
-    heights.push(height);
-    page
-      .evaluate((h) => {
-        document.querySelector<HTMLElement>("#card")!.style.height = `${h}px`;
-      }, height)
-      // The last size can come as the test ends and its page closes.
-      .catch(() => undefined);
-  });
-  const ready = new Promise<void>((resolve) => {
-    bridge.addEventListener("initialized", () => resolve());
-  });
-  await bridge.connect(transport);
-  await page.evaluate((html) => {
-    document.querySelector<HTMLIFrameElement>("#card")!.srcdoc = html;
-  }, PLACES_APP_HTML);
-  await ready;
-  return { bridge, card: page.frameLocator("#card"), heights };
+    );
+    bridge.oncalltool = () => Promise.resolve({ content: [] });
+    bridge.onrequestdisplaymode = ({ mode }) => {
+      asked.push(mode);
+      return Promise.resolve({ mode });
+    };
+    bridge.addEventListener("sizechange", ({ height }) => {
+      if (height === undefined) return;
+      heights.push(height);
+      page
+        .evaluate((h) => {
+          document.querySelector<HTMLElement>("#card")!.style.height = `${h}px`;
+        }, height)
+        // The last size can come as the test ends and its page closes.
+        .catch(() => undefined);
+    });
+    const ready = new Promise<void>((resolve) => {
+      bridge.addEventListener("initialized", () => resolve());
+    });
+    await bridge.connect(transport);
+    await page.evaluate((html) => {
+      const old = document.querySelector<HTMLIFrameElement>("#card")!;
+      const fresh = old.cloneNode() as HTMLIFrameElement;
+      fresh.style.height = "";
+      fresh.srcdoc = html;
+      old.replaceWith(fresh);
+    }, PLACES_APP_HTML);
+    await ready;
+    return {
+      bridge,
+      card: page.frameLocator("#card"),
+      heights,
+      asked,
+      restart: start,
+    };
+  };
+  return start();
 }
