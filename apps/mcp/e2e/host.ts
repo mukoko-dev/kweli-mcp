@@ -31,6 +31,8 @@ export interface Host {
   heights: number[];
   /** Every display mode the card asked for, in order. */
   asked: string[];
+  /** Every address the card asked the host to open, in order. */
+  opened: string[];
   /** Opens the card again from nothing, as a host does when it is scrolled back to. */
   restart: () => Promise<Host>;
 }
@@ -67,6 +69,7 @@ export async function openCard(
 
     const heights: number[] = [];
     const asked: string[] = [];
+    const opened: string[] = [];
     const bridge = new AppBridge(
       null,
       { name: "test host", version: "1.0.0" },
@@ -85,6 +88,10 @@ export async function openCard(
     bridge.onrequestdisplaymode = ({ mode }) => {
       asked.push(mode);
       return Promise.resolve({ mode });
+    };
+    bridge.onopenlink = ({ url }) => {
+      opened.push(url);
+      return Promise.resolve({});
     };
     bridge.addEventListener("sizechange", ({ height }) => {
       if (height === undefined) return;
@@ -113,6 +120,7 @@ export async function openCard(
       card: page.frameLocator("#card"),
       heights,
       asked,
+      opened,
       restart: start,
     };
   };

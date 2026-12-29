@@ -9,9 +9,11 @@
  * again closes that.
  *
  * It is drawn inside a chat, mostly on a phone, so height is what it spends
- * least of. Full screen has a taller map; phones have no button of their own
- * for that, so the card carries one. The map's credit and zoom buttons sit at its top, and the pins are
- * fitted into the part the cards leave open.
+ * least of. Its button asks for full screen, where the map is taller. Phones
+ * may not offer that, so there the button opens the same search on Kweli's
+ * website, as it does wherever full screen isn't given. The
+ * map's credit and zoom buttons sit at its top, and the pins are fitted into
+ * the part the cards leave open.
  *
  * The base map is Nyuchi Maps (maps.nyuchi.com) drawn by MapLibre GL, as on
  * Kweli's own site.
@@ -137,7 +139,10 @@ export const PLACES_APP_HTML = `<!doctype html>
   .head span { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .head > svg { flex: none; color: var(--brand); }
   .larger { flex: none; display: grid; place-items: center; width: 48px; height: 47px; padding: 0; border: 0; background: none; color: var(--muted); cursor: pointer; }
-  .larger[hidden] { display: none; }
+  .larger[hidden], .larger span { display: none; }
+  .larger.out { display: flex; align-items: center; gap: 5px; width: auto; padding: 0 14px; color: var(--brand); font: inherit; font-size: 15px; font-weight: 600; white-space: nowrap; }
+  .larger.out[hidden] { display: none; }
+  .larger.out span { display: inline; }
   /* Not "hidden", which only works on HTML: an SVG left in the flow takes an empty line. */
   .symbols { position: absolute; width: 0; height: 0; overflow: hidden; }
   .icon { width: 1em; height: 1em; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
@@ -223,6 +228,7 @@ export const PLACES_APP_HTML = `<!doctype html>
 <svg class="symbols" aria-hidden="true">
   <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 22s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12z"/><circle cx="12" cy="10" r="2.5"/></symbol>
   <symbol id="i-larger" viewBox="0 0 24 24"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></symbol>
+  <symbol id="i-out" viewBox="0 0 24 24"><path d="M15 3h6v6M21 3l-10 10M18 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h5"/></symbol>
   <symbol id="i-more" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
   <symbol id="i-route" viewBox="0 0 24 24"><path d="M3 11 22 2l-9 19-2-8-8-2z"/></symbol>
   <symbol id="i-phone" viewBox="0 0 24 24"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3 19.5 19.5 0 0 1-6-6 19.8 19.8 0 0 1-3-8.7A2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8.1 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/></symbol>
@@ -235,7 +241,7 @@ export const PLACES_APP_HTML = `<!doctype html>
   <div class="head">
     <svg class="icon" aria-hidden="true"><use href="#i-pin"/></svg>
     <span id="title">Searching Kweli places…</span>
-    <button type="button" class="larger" id="larger" aria-label="Open full screen" title="Open full screen" hidden><svg class="icon" aria-hidden="true"><use href="#i-larger"/></svg></button>
+    <button type="button" class="larger" id="larger" hidden><svg class="icon" aria-hidden="true"><use href="#i-larger"/></svg><span>Open in Kweli</span></button>
   </div>
   <div class="stage">
     <div id="map" role="region" aria-label="Map of these places"></div>
@@ -248,11 +254,14 @@ export const PLACES_APP_HTML = `<!doctype html>
 <script>
 (function () {
   "use strict";
+  // Longer than this without an answer, and the person is told what else they can do.
+  var PATIENCE = 3000, SITE = "${KWELI_SITE}/en/search";
   var nextId = 1, pending = {};
   var root = document.documentElement;
   var app = document.getElementById("app");
   var places = [], markers = {}, map = null, selected = null, theme = "light";
   var ready = false, told = null, mode = "inline", modes = [], insets = null;
+  var platform = "", site = SITE;
   var calm = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   // Tier 2 is a checked phone or email, so it wears the phone, as Mzizi's badge does.
   var TIER_ICONS = { 1: "i-tier-1", 2: "i-phone", 3: "i-tier-3", 4: "i-tier-4" };
@@ -360,17 +369,28 @@ export const PLACES_APP_HTML = `<!doctype html>
   function opens(a, url) {
     if (!url) return a;
     a.href = url; a.target = "_blank"; a.rel = "noopener noreferrer";
-    a.onclick = function (ev) {
-      say("");
-      ev.preventDefault();
-      function refused() {
-        say(url.indexOf("tel:") === 0
-          ? "This app can\\u2019t start a call. The number is " + url.slice(4) + "."
-          : "This app didn\\u2019t open the link. You can copy it: " + url);
-      }
-      request("ui/open-link", { url: url }).then(function (r) { if (r && r.isError) refused(); }, refused);
-    };
+    a.onclick = function (ev) { ev.preventDefault(); go(url); };
     return a;
+  }
+  function go(url) {
+    var call = url.indexOf("tel:") === 0, waited = false;
+    say("");
+    // An app can take the request and never answer, or ask the person first.
+    var wait = setTimeout(function () {
+      waited = true;
+      say(call ? "If no call started, the number is " + url.slice(4) + "." : "If nothing opened, you can copy the link: " + url);
+    }, PATIENCE);
+    function refused() {
+      clearTimeout(wait);
+      say(call
+        ? "This app can\\u2019t start a call. The number is " + url.slice(4) + "."
+        : "This app didn\\u2019t open the link. You can copy it: " + url);
+    }
+    request("ui/open-link", { url: url }).then(function (r) {
+      if (r && r.isError) return refused();
+      clearTimeout(wait);
+      if (waited) say("");
+    }, refused);
   }
   function web(url) { return /^https?:\\/\\//i.test(String(url || "")) ? String(url) : null; }
   function addTaps(parent, p) {
@@ -579,25 +599,39 @@ export const PLACES_APP_HTML = `<!doctype html>
     if (String(ev.blockedURI).indexOf("blob") === 0) hideMap();
   });
 
+  // An app that doesn't name its platform is a phone when a finger is all it has.
+  function onPhone() {
+    return platform === "mobile" ||
+      (platform !== "desktop" && !!window.matchMedia && window.matchMedia("(pointer: coarse)").matches);
+  }
+  function opensSite() { return onPhone() || modes.indexOf("fullscreen") < 0; }
   // Only ever from a tap: hosts turn down a view that asks by itself.
   var larger = document.getElementById("larger");
   larger.onclick = function () {
+    if (opensSite()) return go(site);
+    var done = false;
+    function instead() { if (!done) { done = true; go(site); } }
     say("");
-    function refused() { say("This app didn\\u2019t open it full screen."); }
+    setTimeout(instead, PATIENCE);
     request("ui/request-display-mode", { mode: "fullscreen" })
-      .then(function (r) { if (!r || r.mode !== "fullscreen") refused(); }, refused);
+      .then(function (r) { if (r && r.mode === "fullscreen") done = true; else instead(); }, instead);
   };
 
   // In full screen the host lays its own controls over the view.
   function applyLayout(ctx) {
-    if (!ctx) return;
+    if (!ctx) ctx = {};
     if (ctx.availableDisplayModes) modes = ctx.availableDisplayModes;
     // A host that moves the view measures it afresh.
     if (ctx.displayMode && ctx.displayMode !== mode) { mode = ctx.displayMode; told = null; }
     if (ctx.safeAreaInsets) insets = ctx.safeAreaInsets;
     var clear = mode === "fullscreen" && insets;
     root.classList.toggle("wide", mode === "fullscreen");
-    larger.hidden = mode === "fullscreen" || modes.indexOf("fullscreen") < 0;
+    larger.hidden = mode === "fullscreen";
+    if (ctx.platform) platform = ctx.platform;
+    var out = opensSite(), says = out ? "Open in Kweli" : "Open full screen";
+    larger.classList.toggle("out", out);
+    larger.querySelector("use").setAttribute("href", out ? "#i-out" : "#i-larger");
+    larger.setAttribute("aria-label", says); larger.title = says;
     ["top", "right", "bottom", "left"].forEach(function (side) {
       document.body.style.setProperty("padding-" + side, (clear && Number(insets[side]) || 0) + "px");
     });
@@ -634,6 +668,9 @@ export const PLACES_APP_HTML = `<!doctype html>
 
   function render(data) {
     places = (data && data.places) || [];
+    // The same search there: Kweli's own reads "pharmacy in Harare".
+    var words = data ? [data.query, data.city].filter(Boolean).join(" in ") : "";
+    site = places.length === 1 && web(places[0].url) || SITE + (words ? "?q=" + encodeURIComponent(words) : "");
     hideMap(); selected = null; closeWays();
     document.getElementById("detail").classList.remove("open");
     var title = "Places";
@@ -694,7 +731,7 @@ export const PLACES_APP_HTML = `<!doctype html>
   }
   request("ui/initialize", {
     protocolVersion: "2026-01-26",
-    appInfo: { name: "Kweli places", version: "2.3.0" },
+    appInfo: { name: "Kweli places", version: "2.4.0" },
     appCapabilities: { availableDisplayModes: ["inline", "fullscreen"] }
   }).then(function (res) { start(res && res.hostContext); }, function () { start(null); });
 

@@ -112,6 +112,12 @@ All notable changes to this repository are documented here. The format follows
 
 ### Fixed
 
+- **On a phone, the places card's button opens Kweli.** It opens the same
+  search on the website, or the place itself when there is only one, because
+  an iPhone showed no full-screen button and had no other way out of the card
+  ([#121](https://github.com/mukoko-dev/kweli-mcp/issues/121)). It does the
+  same wherever an app has no full screen, refuses it or doesn't answer. A tap
+  on a link that an app leaves unanswered now says how to copy it.
 - **The places card has its own full-screen button.** It is there when the app
   offers full screen, and says so when the app refuses. The map is taller there
   ([#119](https://github.com/mukoko-dev/kweli-mcp/issues/119)).
