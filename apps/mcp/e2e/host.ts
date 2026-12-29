@@ -40,6 +40,8 @@ export interface Host {
 export async function openCard(
   page: Page,
   context: McpUiHostContext = {},
+  /** What `kweli_get_place` answers with. */
+  detail?: Record<string, unknown>,
 ): Promise<Host> {
   // Nothing outside the card is needed: without its library the map gives way
   // to the cards, which is the layout these tests measure.
@@ -84,7 +86,8 @@ export async function openCard(
         },
       },
     );
-    bridge.oncalltool = () => Promise.resolve({ content: [] });
+    bridge.oncalltool = () =>
+      Promise.resolve({ content: [], structuredContent: detail });
     bridge.onrequestdisplaymode = ({ mode }) => {
       asked.push(mode);
       return Promise.resolve({ mode });

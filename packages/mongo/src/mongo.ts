@@ -17,6 +17,7 @@ export const COLLECTION = {
   placesGeo: "placesGeo",
   categories: "categories",
   entities: "entities",
+  claims: "representativeClaims",
   events: "events",
 } as const;
 

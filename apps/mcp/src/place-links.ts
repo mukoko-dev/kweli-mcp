@@ -1,6 +1,7 @@
 /**
  * What is linked to a place: the organisation on record for it
- * (`places.ownerEntityId` → `entity.entities`) and the events coming up there
+ * (`places.ownerEntityId` → `entity.entities`), whether anybody has claimed it
+ * (`entity.representativeClaims`) and the events coming up there
  * (`events.placeId` → `places._id`).
  *
  * Both are matched by record id and never by name: many venues share a name,
@@ -34,6 +35,7 @@ interface EntityDoc {
   isPrivateByDefault?: boolean;
   primaryPlaceId?: string | null;
   bundu?: { verificationTier?: number } | null;
+  sourceProvenance?: { mirroredFrom?: string | null } | null;
 }
 
 interface EventDoc {
@@ -76,6 +78,8 @@ export interface LinkedEvent {
 
 export interface PlaceLinks {
   organization?: LinkedOrganization;
+  /** Only when it is known that nobody has claimed the place. */
+  unclaimed?: true;
   events?: LinkedEvent[];
 }
 
@@ -109,6 +113,7 @@ async function entitiesById(
           isPrivateByDefault: 1,
           primaryPlaceId: 1,
           "bundu.verificationTier": 1,
+          "sourceProvenance.mirroredFrom": 1,
         },
         maxTimeMS,
       },
@@ -140,6 +145,49 @@ function organizationOf(
     tier,
     tierName: tierSpec(tier).name,
   };
+}
+
+/**
+ * Whether the record shows that nobody runs this place on Kweli: the commons
+ * look after it, it came in somebody else's import, or its organisation was
+ * made from the same map data as the place itself.
+ */
+function hasNoOwner(
+  place: LinkedPlaceRef,
+  entity: EntityDoc | undefined,
+): boolean {
+  if (!place.ownerEntityId || place.ownerEntityId === BUNDU_COMMONS_ID)
+    return true;
+  if (!entity) return false;
+  if (entity.sourceProvenance?.mirroredFrom === "osm") return true;
+  return Boolean(
+    place.sourceProvenance?.importedFrom && entity.primaryPlaceId !== place._id,
+  );
+}
+
+/** The places with an approved claim, or null when that can't be read. */
+async function claimedAmong(
+  client: MongoClient,
+  placeIds: string[],
+  maxTimeMS: number,
+): Promise<Set<string> | null> {
+  try {
+    const claims = await client
+      .db(DB.entity)
+      .collection<{ placeId: string; status: string }>(COLLECTION.claims)
+      .find(
+        {
+          placeId: { $in: placeIds },
+          status: { $in: ["approved", "active"] },
+        },
+        { projection: { placeId: 1 }, maxTimeMS },
+      )
+      .toArray();
+    return new Set(claims.map((c) => c.placeId));
+  } catch (error) {
+    console.error("[kweli-mcp] place claims lookup failed:", error);
+    return null;
+  }
 }
 
 /** Published, open to everyone, not called off and not over yet. */
@@ -285,7 +333,7 @@ export async function placeLinks(
   maxTimeMS: number,
 ): Promise<PlaceLinks[]> {
   if (places.length === 0) return [];
-  const [owners, events] = await Promise.all([
+  const [owners, claimed, events] = await Promise.all([
     orNothing("place organisation", () =>
       entitiesById(
         client,
@@ -294,6 +342,11 @@ export async function placeLinks(
           .filter((id) => id !== BUNDU_COMMONS_ID),
         maxTimeMS,
       ),
+    ),
+    claimedAmong(
+      client,
+      places.map((p) => p._id),
+      maxTimeMS,
     ),
     orNothing("place events", () =>
       eventsByPlace(
@@ -305,13 +358,14 @@ export async function placeLinks(
     ),
   ]);
   return places.map((place) => {
-    const organization = organizationOf(
-      place,
-      owners.get(place.ownerEntityId ?? ""),
-    );
+    const owner = owners.get(place.ownerEntityId ?? "");
+    const organization = organizationOf(place, owner);
+    const unclaimed =
+      claimed !== null && !claimed.has(place._id) && hasNoOwner(place, owner);
     const here = events.get(place._id);
     return {
       ...(organization ? { organization } : {}),
+      ...(unclaimed ? { unclaimed } : {}),
       ...(here ? { events: here } : {}),
     };
   });

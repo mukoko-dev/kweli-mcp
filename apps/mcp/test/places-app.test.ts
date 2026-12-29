@@ -4,6 +4,7 @@ import { MAPS_APPS } from "../src/place-context";
 import {
   MAPLIBRE,
   NYUCHI_MAPS,
+  NOTO_SERIF,
   PLACES_APP_CSP,
   PLACES_APP_HTML,
   PLACES_APP_MIME,
@@ -37,6 +38,14 @@ describe("places map view", () => {
     }
     for (const hash of [MAPLIBRE.jsHash, MAPLIBRE.cssHash])
       expect(PLACES_APP_HTML).toContain(hash);
+  });
+
+  it("loads the font of the names from an origin in its CSP, by version", () => {
+    expect(PLACES_APP_CSP.resourceDomains).toContain(
+      new URL(NOTO_SERIF).origin,
+    );
+    expect(NOTO_SERIF).toMatch(/noto-serif@\d+\.\d+\.\d+\//);
+    expect(PLACES_APP_HTML).toContain(`src: url("${NOTO_SERIF}")`);
   });
 
   it("has a script that parses", () => {

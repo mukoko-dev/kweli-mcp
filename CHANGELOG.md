@@ -112,6 +112,14 @@ All notable changes to this repository are documented here. The format follows
 
 ### Fixed
 
+- **The places card says and does more with less**
+  ([#123](https://github.com/mukoko-dev/kweli-mcp/issues/123)). "Open in
+  Kweli" is on each place's card, where it shows before anything is opened. A
+  place nobody has claimed says "Not claimed yet" in place of "Unverified", and
+  `kweli_search_places` and `kweli_get_place` answer with `unclaimed` for it.
+  The street or area comes before the Plus Code. The code opens the maps apps,
+  the phone number starts a call, and an email address, where a place has one,
+  starts an email, each with a way to copy it. Names are set in Noto Serif.
 - **On a phone, the places card's button opens Kweli.** It opens the same
   search on the website, or the place itself when there is only one, because
   an iPhone showed no full-screen button and had no other way out of the card

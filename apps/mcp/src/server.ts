@@ -324,6 +324,12 @@ const placeLinksSchema = {
       "The organization on record for this place. When it only repeats the place's name, it was " +
         "made together with the place, so who runs the place is not known yet. Absent when none is linked.",
     ),
+  unclaimed: z
+    .literal(true)
+    .optional()
+    .describe(
+      "Nobody who runs this place has claimed it on Kweli yet. Absent when somebody has, or when that isn't known.",
+    ),
   events: z
     .array(
       z.object({
@@ -450,6 +456,8 @@ interface PlaceDoc extends PlaceRef, LinkedPlaceRef, Hideable {
   geo?: { type: "Point"; coordinates: [number, number] };
   plusCode?: string;
   telephone?: string;
+  /** schema.org's word for the address the place itself publishes. */
+  email?: string;
   url?: string;
   discovery?: { aggregateRating?: { value: number; count: number } };
   bundu?: {
@@ -1227,7 +1235,7 @@ export function createKweliServer(deps: KweliDeps): McpServer {
       title: "Get a place",
       description:
         "Fetch one place by its id or slug: name, type, category, description, address, area, country, " +
-        "coordinates, Plus Code, directions link, phone and website when present, rating, verification " +
+        "coordinates, Plus Code, directions link, phone, email and website when present, rating, verification " +
         "tier, the organization on record for it, the Mukoko Events coming up there, and the Kweli " +
         "verification link. Use after kweli_search_places.",
       inputSchema: z.object({
@@ -1244,6 +1252,10 @@ export function createKweliServer(deps: KweliDeps): McpServer {
         directionsUrl: z.string().nullable(),
         geo: z.object({ lat: z.number(), lng: z.number() }).nullable(),
         phone: z.string().optional(),
+        email: z
+          .string()
+          .optional()
+          .describe("The address the place itself publishes."),
         website: z.string().optional(),
         rating: z.unknown().nullable(),
         verification: verificationSchema,
@@ -1283,6 +1295,7 @@ export function createKweliServer(deps: KweliDeps): McpServer {
         directionsUrl: geo ? directionsUrl(geo.lat, geo.lng) : null,
         geo,
         ...(doc.telephone ? { phone: doc.telephone } : {}),
+        ...(doc.email ? { email: doc.email } : {}),
         ...(doc.url ? { website: doc.url } : {}),
         rating: doc.discovery?.aggregateRating ?? null,
         verification: verificationOf(doc),
