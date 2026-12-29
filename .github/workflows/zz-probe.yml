@@ -1,0 +1,16 @@
+name: Probe (temporary)
+on:
+  push:
+    branches: [claude/token-probe]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    env:
+      T: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      A: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - run: |
+          [ -n "$T" ] && echo "token: present" || echo "token: absent"
+          [ -n "$A" ] && echo "account: present" || echo "account: absent"
