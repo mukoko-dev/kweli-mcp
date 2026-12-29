@@ -9,7 +9,8 @@
  * again closes that.
  *
  * It is drawn inside a chat, mostly on a phone, so height is what it spends
- * least of. The map's credit and zoom buttons sit at its top, and the pins are
+ * least of. Full screen has a taller map; phones have no button of their own
+ * for that, so the card carries one. The map's credit and zoom buttons sit at its top, and the pins are
  * fitted into the part the cards leave open.
  *
  * The base map is Nyuchi Maps (maps.nyuchi.com) drawn by MapLibre GL, as on
@@ -132,16 +133,19 @@ export const PLACES_APP_HTML = `<!doctype html>
   html, body { margin: 0; background: var(--bg); color: var(--fg);
     font: 17px/1.5 var(--font-sans, "Noto Sans", system-ui, sans-serif); }
   .card { border: 1px solid var(--line); border-radius: var(--radius-card); overflow: hidden; background: var(--bg); }
-  .head { display: flex; align-items: center; gap: 9px; padding: 9px 14px; border-bottom: 1px solid var(--line); font-weight: 600; }
-  .head span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .head svg { flex: none; color: var(--brand); }
+  .head { display: flex; align-items: center; gap: 9px; min-height: 48px; padding-left: 14px; border-bottom: 1px solid var(--line); font-weight: 600; }
+  .head span { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .head > svg { flex: none; color: var(--brand); }
+  .larger { flex: none; display: grid; place-items: center; width: 48px; height: 47px; padding: 0; border: 0; background: none; color: var(--muted); cursor: pointer; }
+  .larger[hidden] { display: none; }
   /* Not "hidden", which only works on HTML: an SVG left in the flow takes an empty line. */
   .symbols { position: absolute; width: 0; height: 0; overflow: hidden; }
   .icon { width: 1em; height: 1em; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
   /* The padding is the part of the map the cards leave open. */
   .stage { position: relative; padding-top: 170px; }
+  .wide .stage { padding-top: 340px; }
   #map { position: absolute; inset: 0; z-index: 0; background: var(--surface); }
-  .nomap .stage { padding-top: 0; }
+  #app.nomap .stage { padding-top: 0; }
   .nomap #map { display: none; }
   #map .maplibregl-ctrl-attrib { background: var(--bg); color: var(--muted); }
   #map .maplibregl-ctrl-attrib a { color: inherit; }
@@ -163,6 +167,7 @@ export const PLACES_APP_HTML = `<!doctype html>
   .pick { width: 100%; min-height: 45px; display: block; padding: 0; border: 0; background: none; color: inherit;
     font: inherit; text-align: left; cursor: pointer; border-radius: var(--radius-inner); }
   .pick:focus-visible, .btn:focus-visible, .tap:focus-visible, .event:focus-visible, .pin:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+  .larger:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; }
   .top { display: flex; gap: 9px; align-items: flex-start; }
   .top .name { flex: 1 1 0; min-width: 0; }
   .num { flex: none; min-width: 22px; height: 22px; padding: 0 5px; border-radius: 999px; background: var(--surface); color: var(--fg);
@@ -217,6 +222,7 @@ export const PLACES_APP_HTML = `<!doctype html>
 <body>
 <svg class="symbols" aria-hidden="true">
   <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 22s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12z"/><circle cx="12" cy="10" r="2.5"/></symbol>
+  <symbol id="i-larger" viewBox="0 0 24 24"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></symbol>
   <symbol id="i-more" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
   <symbol id="i-route" viewBox="0 0 24 24"><path d="M3 11 22 2l-9 19-2-8-8-2z"/></symbol>
   <symbol id="i-phone" viewBox="0 0 24 24"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3 19.5 19.5 0 0 1-6-6 19.8 19.8 0 0 1-3-8.7A2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8.1 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/></symbol>
@@ -229,6 +235,7 @@ export const PLACES_APP_HTML = `<!doctype html>
   <div class="head">
     <svg class="icon" aria-hidden="true"><use href="#i-pin"/></svg>
     <span id="title">Searching Kweli places…</span>
+    <button type="button" class="larger" id="larger" aria-label="Open full screen" title="Open full screen" hidden><svg class="icon" aria-hidden="true"><use href="#i-larger"/></svg></button>
   </div>
   <div class="stage">
     <div id="map" role="region" aria-label="Map of these places"></div>
@@ -245,7 +252,7 @@ export const PLACES_APP_HTML = `<!doctype html>
   var root = document.documentElement;
   var app = document.getElementById("app");
   var places = [], markers = {}, map = null, selected = null, theme = "light";
-  var ready = false, told = null, mode = "inline", insets = null;
+  var ready = false, told = null, mode = "inline", modes = [], insets = null;
   var calm = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   // Tier 2 is a checked phone or email, so it wears the phone, as Mzizi's badge does.
   var TIER_ICONS = { 1: "i-tier-1", 2: "i-phone", 3: "i-tier-3", 4: "i-tier-4" };
@@ -572,13 +579,25 @@ export const PLACES_APP_HTML = `<!doctype html>
     if (String(ev.blockedURI).indexOf("blob") === 0) hideMap();
   });
 
+  // Only ever from a tap: hosts turn down a view that asks by itself.
+  var larger = document.getElementById("larger");
+  larger.onclick = function () {
+    say("");
+    function refused() { say("This app didn\\u2019t open it full screen."); }
+    request("ui/request-display-mode", { mode: "fullscreen" })
+      .then(function (r) { if (!r || r.mode !== "fullscreen") refused(); }, refused);
+  };
+
   // In full screen the host lays its own controls over the view.
   function applyLayout(ctx) {
     if (!ctx) return;
+    if (ctx.availableDisplayModes) modes = ctx.availableDisplayModes;
     // A host that moves the view measures it afresh.
     if (ctx.displayMode && ctx.displayMode !== mode) { mode = ctx.displayMode; told = null; }
     if (ctx.safeAreaInsets) insets = ctx.safeAreaInsets;
     var clear = mode === "fullscreen" && insets;
+    root.classList.toggle("wide", mode === "fullscreen");
+    larger.hidden = mode === "fullscreen" || modes.indexOf("fullscreen") < 0;
     ["top", "right", "bottom", "left"].forEach(function (side) {
       document.body.style.setProperty("padding-" + side, (clear && Number(insets[side]) || 0) + "px");
     });

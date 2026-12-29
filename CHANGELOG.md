@@ -112,6 +112,9 @@ All notable changes to this repository are documented here. The format follows
 
 ### Fixed
 
+- **The places card has its own full-screen button.** It is there when the app
+  offers full screen, and says so when the app refuses. The map is taller there
+  ([#119](https://github.com/mukoko-dev/kweli-mcp/issues/119)).
 - **The places card shows in full, and answers the app it is in.** An empty
   line above it, left by its icon symbols, cost it as much off the bottom. It
   now reports the height of all it draws, answers when the app asks to move or

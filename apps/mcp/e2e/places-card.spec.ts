@@ -139,3 +139,54 @@ test("tells its size again when it moves, and moves back", async ({ page }) => {
   await expect.poll(() => host.heights.length).toBeGreaterThan(told);
   expect(host.heights.at(-1)).toBe(inline);
 });
+
+test("its own button asks for full screen, big enough for a thumb", async ({
+  page,
+}) => {
+  const host = await openCard(page);
+  await show(host, RESULTS.many);
+  const button = host.card.locator("#larger");
+  const box = (await button.boundingBox())!;
+  expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
+  expect(host.asked).toEqual([]);
+  await button.tap();
+  await expect.poll(() => host.asked).toEqual(["fullscreen"]);
+  await host.bridge.sendHostContextChange({ displayMode: "fullscreen" });
+  await expect(button).toBeHidden();
+  await expect(host.card.locator("#note")).toBeHidden();
+  await host.bridge.sendHostContextChange({ displayMode: "inline" });
+  await expect(button).toBeVisible();
+  await expect.poll(() => layout(host)).toEqual(WHOLE);
+});
+
+test("has no such button where the host has no full screen, and says so when it is refused", async ({
+  page,
+}) => {
+  const host = await openCard(page, { availableDisplayModes: ["inline"] });
+  await show(host, RESULTS.one);
+  await expect(host.card.locator("#larger")).toBeHidden();
+
+  await host.bridge.sendHostContextChange({
+    availableDisplayModes: ["inline", "fullscreen"],
+  });
+  host.bridge.onrequestdisplaymode = () => Promise.resolve({ mode: "inline" });
+  await host.card.locator("#larger").tap();
+  await expect(host.card.locator("#note")).toContainText("open it full screen");
+  await expect.poll(() => layout(host)).toEqual(WHOLE);
+});
+
+test("starts again from nothing, and shows the same places", async ({
+  page,
+}) => {
+  const first = await openCard(page);
+  await show(first, RESULTS.many);
+  await expect(first.card.locator("#app")).toHaveClass(/nomap/);
+  await expect.poll(() => layout(first)).toEqual(WHOLE);
+  const second = await first.restart();
+  await expect(second.card.locator("#title")).toContainText("…");
+  await show(second, RESULTS.many);
+  await expect(second.card.locator(".place")).toHaveCount(20);
+  await expect(second.card.locator("#app")).toHaveClass(/nomap/);
+  await expect.poll(() => layout(second)).toEqual(WHOLE);
+  expect(second.heights.at(-1)).toBe(first.heights.at(-1));
+});
