@@ -354,11 +354,17 @@ test("a swipe moves to the next place, and the open one follows", async ({
     if (browserName === "chromium") {
       const { x, y, width } = (await row.boundingBox())!;
       const cdp = await page.context().newCDPSession(page);
-      await cdp.send("Input.synthesizeScrollGesture", {
-        x: x + width - 60,
-        y: y + 60,
-        xDistance: -(width - 120),
-        gestureSourceType: "touch",
+      const finger = (type: "touchStart" | "touchMove", at: number) =>
+        cdp.send("Input.dispatchTouchEvent", {
+          type,
+          touchPoints: [{ x: x + at, y: y + 60 }],
+        });
+      await finger("touchStart", width - 60);
+      for (let at = width - 80; at > 60; at -= 20)
+        await finger("touchMove", at);
+      await cdp.send("Input.dispatchTouchEvent", {
+        type: "touchEnd",
+        touchPoints: [],
       });
       return;
     }
