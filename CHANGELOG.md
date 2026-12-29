@@ -112,6 +112,10 @@ All notable changes to this repository are documented here. The format follows
 
 ### Fixed
 
+- **A swipe moves to the next place in the places card**
+  ([#127](https://github.com/mukoko-dev/kweli-mcp/issues/127)). An iPhone
+  didn't scroll the row of places at all. With a place open, the one swiped to
+  opens in its stead.
 - **The places card says and does more with less**
   ([#123](https://github.com/mukoko-dev/kweli-mcp/issues/123)). "Open in
   Kweli" is on each place's card, where it shows before anything is opened. A

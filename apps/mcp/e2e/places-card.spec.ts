@@ -338,6 +338,64 @@ test("the code opens the maps apps, the phone number a call, the address an emai
     ]);
 });
 
+test("a swipe moves to the next place, and the open one follows", async ({
+  page,
+  browserName,
+}, info) => {
+  const host = await openCard(page, {}, DETAIL);
+  await show(host, {
+    ...RESULTS.many,
+    places: [place(1), place(2), place(3)],
+  });
+  const { card } = host;
+  const row = card.locator("#row");
+  const on = card.locator(".place.on .name");
+  const swipe = async () => {
+    if (browserName === "chromium") {
+      const { x, y, width } = (await row.boundingBox())!;
+      const cdp = await page.context().newCDPSession(page);
+      await cdp.send("Input.synthesizeScrollGesture", {
+        x: x + width - 60,
+        y: y + 60,
+        xDistance: -(width - 120),
+        gestureSourceType: "touch",
+      });
+      return;
+    }
+    // The other browser can't be swiped from here, so it gets what a swipe leaves behind.
+    await row.evaluate((r) => {
+      for (const type of ["touchstart", "touchmove"])
+        r.dispatchEvent(new Event(type));
+      r.scrollLeft += r.clientWidth * 0.8;
+      r.dispatchEvent(new Event("touchend"));
+    });
+  };
+
+  // Nothing is open: a swipe only looks further.
+  await swipe();
+  await expect
+    .poll(() => row.evaluate((r) => r.scrollLeft))
+    .toBeGreaterThan(200);
+  await page.waitForTimeout(400);
+  await expect(card.locator(".place.on")).toHaveCount(0);
+
+  await card.locator(".pick").first().tap();
+  await expect(on).toHaveText("Place 1");
+  // The row moves to a card that is tapped, and that opens no other.
+  await page.waitForTimeout(700);
+  await expect(on).toHaveText("Place 1");
+
+  await swipe();
+  await expect(on).toHaveText("Place 2");
+  await expect(card.locator("#detail")).toHaveAttribute(
+    "aria-label",
+    "More about Place 2",
+  );
+  await expect(card.locator(".facts")).toContainText("Plus Code");
+  await expect.poll(() => layout(host)).toEqual(WHOLE);
+  await page.screenshot({ path: info.outputPath("swipe.png"), fullPage: true });
+});
+
 test("without a street, the area comes before the code", async ({ page }) => {
   const host = await openCard(page, {}, { plusCode: "5GJG5XGJ+9W" });
   await show(host, RESULTS.one);

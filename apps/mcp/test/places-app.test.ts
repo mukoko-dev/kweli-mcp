@@ -92,6 +92,13 @@ describe("places map view", () => {
     expect(at('id="ways"')).toBeLessThan(at('id="detail"'));
   });
 
+  it("lets a finger scroll the row of cards on an iPhone", () => {
+    // Scrolling there is not something the browsers in e2e/ do as an iPhone does.
+    const styles = PLACES_APP_HTML.replace(/@media[^{]*\{.*\}\s*\}/g, "");
+    expect(styles).toMatch(/\.row \{[^}]*overflow-x: auto/);
+    expect(styles).not.toMatch(/\.row \{[^}]*pointer-events/);
+  });
+
   it("shows a place's icon, and drops it when it does not load", () => {
     expect(PLACES_APP_HTML).toContain("logo.src = p.icon");
     expect(PLACES_APP_HTML).toContain(
