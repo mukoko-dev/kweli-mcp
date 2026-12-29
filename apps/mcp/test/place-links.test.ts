@@ -124,10 +124,8 @@ describe("placeLinks: the organisation", () => {
 });
 
 describe("placeLinks: a place nobody has claimed", () => {
-  const unclaimed = async (
-    client: MongoClient,
-    place: LinkedPlaceRef = hall,
-  ) => (await linksOf(client, place)).unclaimed;
+  const unclaimed = async (client: MongoClient, place: LinkedPlaceRef = hall) =>
+    (await linksOf(client, place)).unclaimed;
   const standIn = org("owner", { sourceProvenance: { mirroredFrom: "osm" } });
 
   it("is one whose organisation came from the map with it, or that has none", async () => {

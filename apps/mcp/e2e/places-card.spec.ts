@@ -283,7 +283,11 @@ for (const width of [390, 430]) {
 }
 
 const DETAIL = {
-  address: { houseNumber: "12", street: "Samora Machel Avenue", city: "Harare" },
+  address: {
+    houseNumber: "12",
+    street: "Samora Machel Avenue",
+    city: "Harare",
+  },
   plusCode: "5GJG5XGJ+9W",
   phone: "+263 242 000 000",
   email: "hello+shop@example.org",
