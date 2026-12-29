@@ -140,12 +140,83 @@ test("tells its size again when it moves, and moves back", async ({ page }) => {
   expect(host.heights.at(-1)).toBe(inline);
 });
 
-test("its own button asks for full screen, big enough for a thumb", async ({
+const SEARCH = "https://kweli.mukoko.com/en/search";
+const DESKTOP = { platform: "desktop" as const };
+
+for (const width of [320, 390]) {
+  test(`on a phone, its button opens the same search on Kweli's website: ${width}px`, async ({
+    page,
+  }, info) => {
+    await page.setViewportSize({ width, height: 760 });
+    // Even where the app says that it has full screen: a phone can grant it and show nothing.
+    const host = await openCard(page);
+    const button = host.card.locator("#larger");
+    await show(host, { ...RESULTS.many, query: "pharmacy & more" });
+    await expect(button).toHaveText("Open in Kweli");
+    const box = (await button.boundingBox())!;
+    expect(box.height).toBeGreaterThanOrEqual(44);
+    expect(host.opened).toEqual([]);
+    await button.tap();
+    await expect
+      .poll(() => host.opened)
+      .toEqual([`${SEARCH}?q=pharmacy%20%26%20more%20in%20Harare`]);
+    expect(host.asked).toEqual([]);
+    await expect(host.card.locator("#note")).toBeHidden();
+    await expect.poll(() => layout(host)).toEqual(WHOLE);
+    await page.screenshot({ path: info.outputPath("button.png") });
+  });
+}
+
+test("its button opens a place found alone, a city, and a search without results", async ({
   page,
 }) => {
   const host = await openCard(page);
+  const button = host.card.locator("#larger");
+  await show(host, RESULTS.one);
+  await button.tap();
+  await show(host, RESULTS.many);
+  await button.tap();
+  await show(host, RESULTS.empty);
+  await button.tap();
+  await expect
+    .poll(() => host.opened)
+    .toEqual([
+      "https://kweli.mukoko.com/en/place/1",
+      `${SEARCH}?q=Harare`,
+      `${SEARCH}?q=Zimbabwe%20Travel`,
+    ]);
+});
+
+test("a tap says what to do when the app refuses the link, or never answers", async ({
+  page,
+}) => {
+  const host = await openCard(page);
+  await show(host, RESULTS.empty);
+  const note = host.card.locator("#note");
+  host.bridge.onopenlink = () => Promise.resolve({ isError: true });
+  await host.card.locator("#larger").tap();
+  await expect(note).toContainText("open the link");
+  await expect(note).toContainText(`${SEARCH}?q=Zimbabwe%20Travel`);
+
+  let answer = () => {};
+  host.bridge.onopenlink = () =>
+    new Promise((resolve) => {
+      answer = () => resolve({});
+    });
+  await host.card.locator("#larger").tap();
+  await expect(note).toBeHidden();
+  await expect(note).toContainText("If nothing opened");
+  await expect.poll(() => layout(host)).toEqual(WHOLE);
+  // The person was only asked first, and said yes.
+  answer();
+  await expect(note).toBeHidden();
+});
+
+test("on a computer, its button asks for full screen", async ({ page }) => {
+  const host = await openCard(page, DESKTOP);
   await show(host, RESULTS.many);
   const button = host.card.locator("#larger");
+  await expect(button).toHaveAccessibleName("Open full screen");
   const box = (await button.boundingBox())!;
   expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
   expect(host.asked).toEqual([]);
@@ -157,22 +228,34 @@ test("its own button asks for full screen, big enough for a thumb", async ({
   await host.bridge.sendHostContextChange({ displayMode: "inline" });
   await expect(button).toBeVisible();
   await expect.poll(() => layout(host)).toEqual(WHOLE);
+  expect(host.opened).toEqual([]);
 });
 
-test("has no such button where the host has no full screen, and says so when it is refused", async ({
+test("on a computer without full screen, or where it is refused or not answered, its button opens the website", async ({
   page,
 }) => {
-  const host = await openCard(page, { availableDisplayModes: ["inline"] });
-  await show(host, RESULTS.one);
-  await expect(host.card.locator("#larger")).toBeHidden();
+  const host = await openCard(page, {
+    ...DESKTOP,
+    availableDisplayModes: ["inline"],
+  });
+  await show(host, RESULTS.empty);
+  const button = host.card.locator("#larger");
+  await expect(button).toHaveText("Open in Kweli");
+  await button.tap();
+  await expect.poll(() => host.opened).toHaveLength(1);
 
   await host.bridge.sendHostContextChange({
     availableDisplayModes: ["inline", "fullscreen"],
   });
+  await expect(button).toHaveAccessibleName("Open full screen");
   host.bridge.onrequestdisplaymode = () => Promise.resolve({ mode: "inline" });
-  await host.card.locator("#larger").tap();
-  await expect(host.card.locator("#note")).toContainText("open it full screen");
-  await expect.poll(() => layout(host)).toEqual(WHOLE);
+  await button.tap();
+  await expect.poll(() => host.opened).toHaveLength(2);
+
+  host.bridge.onrequestdisplaymode = () => new Promise(() => {});
+  await button.tap();
+  await expect.poll(() => host.opened).toHaveLength(3);
+  expect(host.asked).toEqual([]);
 });
 
 test("starts again from nothing, and shows the same places", async ({
