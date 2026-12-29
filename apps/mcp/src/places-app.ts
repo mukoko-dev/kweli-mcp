@@ -39,6 +39,14 @@ import { MAPS_APPS } from "./place-context";
 export const PLACES_APP_URI = "ui://kweli/places-map.html";
 export const PLACES_APP_MIME = "text/html;profile=mcp-app";
 
+/**
+ * Noto Serif, which names are set in on Kweli's site too: phones don't come
+ * with it. One weight of the Latin letters, 17 kB, shown when it arrives.
+ * SIL Open Font License 1.1.
+ */
+export const NOTO_SERIF =
+  "https://cdn.jsdelivr.net/npm/@fontsource/noto-serif@6.0.1/files/noto-serif-latin-600-normal.woff2";
+
 export const NYUCHI_MAPS = "https://maps.nyuchi.com";
 
 /**
@@ -99,8 +107,12 @@ export const PLACES_APP_HTML = `<!doctype html>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Kweli places</title>
+<link rel="preload" href="${NOTO_SERIF}" as="font" type="font/woff2" crossorigin />
 <style>
+  @font-face { font-family: "Kweli Serif"; font-weight: 600; font-display: swap; src: url("${NOTO_SERIF}") format("woff2");
+    unicode-range: U+0-FF, U+131, U+152-153, U+2C6, U+2DA, U+2DC, U+2002, U+2009, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+20AC, U+2122; }
   :root {
+    --serif: "Kweli Serif", "Noto Serif", Georgia, serif;
     --bg: var(--color-background-primary, #ffffff);
     --surface: var(--color-background-secondary, #f4f3f0);
     --fg: var(--color-text-primary, #141413);
@@ -147,7 +159,7 @@ export const PLACES_APP_HTML = `<!doctype html>
   .symbols { position: absolute; width: 0; height: 0; overflow: hidden; }
   .icon { width: 1em; height: 1em; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
   /* The padding is the part of the map the cards leave open. */
-  .stage { position: relative; padding-top: 170px; }
+  .stage { position: relative; padding-top: 140px; }
   .wide .stage { padding-top: 340px; }
   #map { position: absolute; inset: 0; z-index: 0; background: var(--surface); }
   #app.nomap .stage { padding-top: 0; }
@@ -171,7 +183,7 @@ export const PLACES_APP_HTML = `<!doctype html>
   .place.on, #app .place.on { border-color: var(--brand); box-shadow: 0 0 0 1px var(--brand); }
   .pick { width: 100%; min-height: 45px; display: block; padding: 0; border: 0; background: none; color: inherit;
     font: inherit; text-align: left; cursor: pointer; border-radius: var(--radius-inner); }
-  .pick:focus-visible, .btn:focus-visible, .tap:focus-visible, .event:focus-visible, .pin:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+  .pick:focus-visible, .btn:focus-visible, .tap:focus-visible, .event:focus-visible, .pin:focus-visible, .fact:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
   .larger:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; }
   .top { display: flex; gap: 9px; align-items: flex-start; }
   .top .name { flex: 1 1 0; min-width: 0; }
@@ -183,11 +195,13 @@ export const PLACES_APP_HTML = `<!doctype html>
   .thumb { flex: none; width: 45px; height: 45px; border-radius: var(--radius-inner); background: var(--surface); object-fit: cover; }
   .more { margin-top: 3px; color: var(--muted); }
   .place.on .more { transform: rotate(180deg); }
-  .name { font: 600 17px/1.3 var(--font-serif, "Noto Serif", Georgia, serif); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .name { font: 600 17px/1.3 var(--serif); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   .meta { color: var(--muted); font-size: 14px; }
   .place .meta { margin-top: 2px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   .foot { display: flex; align-items: center; justify-content: space-between; gap: 9px; margin-top: auto; }
   .taps { display: flex; gap: 9px; }
+  .btn.site { position: relative; min-height: 36px; padding: 0 14px; }
+  .btn.site::after { content: ""; position: absolute; inset: -5.5px 0; }
   /* Drawn at 36px; the pseudo-element makes the 45px that a finger needs. */
   .tap { position: relative; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 999px;
     padding: 0; border: 1px solid var(--line); background: var(--bg); color: var(--fg); text-decoration: none; cursor: pointer; }
@@ -201,25 +215,33 @@ export const PLACES_APP_HTML = `<!doctype html>
   .tier[data-t="4"] { background: var(--t4); color: var(--t4-fg); }
   .ways { border-top: 1px solid var(--line); padding: 14px; }
   .ways[hidden] { display: none; }
+  .facts .ways { padding: 0; border: 0; }
   .ways h4 { margin: 0 0 9px; font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
   .apps { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 9px; }
   .apps .btn { justify-content: center; }
   .detail { border-top: 1px solid var(--line); padding: 14px; display: none; }
   .detail.open { display: block; }
-  .full { margin-bottom: 7px; font: 600 17px/1.3 var(--font-serif, "Noto Serif", Georgia, serif); }
+  .full { margin-bottom: 7px; font: 600 17px/1.3 var(--serif); }
   .facts { margin-bottom: 14px; display: grid; gap: 7px; }
   .facts:empty { display: none; }
   .facts p { margin: 0; overflow-wrap: anywhere; }
+  .fact { display: flex; align-items: center; gap: 9px; width: 100%; min-height: 45px; padding: 0 14px; border: 1px solid var(--line); border-radius: var(--radius-inner);
+    background: var(--bg); color: inherit; font: inherit; text-align: left; text-decoration: none; cursor: pointer; }
+  .fact span { flex: 1 1 0; min-width: 0; overflow-wrap: anywhere; }
+  .fact > svg { color: var(--brand); }
+  .fact[aria-expanded="true"] { border-color: var(--brand); }
   .detail h4 { margin: 0 0 7px; font-size: 15px; font-weight: 600; }
   .events { display: grid; gap: 7px; margin-bottom: 14px; }
   .event { display: block; padding: 9px 14px; min-height: 45px; border: 1px solid var(--line); border-radius: var(--radius-inner);
     color: inherit; text-decoration: none; overflow-wrap: anywhere; }
   .event b { display: block; font-weight: 600; }
   .actions { display: flex; flex-wrap: wrap; gap: 9px; }
+  .actions:empty { display: none; }
   .btn { display: inline-flex; align-items: center; gap: 9px; min-height: 45px; padding: 0 17px; border-radius: 999px;
     border: 1px solid var(--line); background: var(--bg); color: var(--fg); font-weight: 600; font-size: 15px; text-decoration: none; cursor: pointer; }
   .btn.primary { background: var(--brand); color: var(--brand-fg); border-color: var(--brand); }
   .note { padding: 14px; border-top: 1px solid var(--line); overflow-wrap: anywhere; user-select: text; }
+  .note .btn { display: flex; width: fit-content; margin-top: 9px; }
   .note[hidden] { display: none; }
   .empty { color: var(--muted); }
 </style>
@@ -232,6 +254,7 @@ export const PLACES_APP_HTML = `<!doctype html>
   <symbol id="i-more" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
   <symbol id="i-route" viewBox="0 0 24 24"><path d="M3 11 22 2l-9 19-2-8-8-2z"/></symbol>
   <symbol id="i-phone" viewBox="0 0 24 24"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3 19.5 19.5 0 0 1-6-6 19.8 19.8 0 0 1-3-8.7A2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8.1 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/></symbol>
+  <symbol id="i-mail" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-10 6L2 7"/></symbol>
   <symbol id="i-web" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15 15 0 0 1 0 20 15 15 0 0 1 0-20z"/></symbol>
   <symbol id="i-tier-1" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/></symbol>
   <symbol id="i-tier-3" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></symbol>
@@ -241,7 +264,7 @@ export const PLACES_APP_HTML = `<!doctype html>
   <div class="head">
     <svg class="icon" aria-hidden="true"><use href="#i-pin"/></svg>
     <span id="title">Searching Kweli places…</span>
-    <button type="button" class="larger" id="larger" hidden><svg class="icon" aria-hidden="true"><use href="#i-larger"/></svg><span>Open in Kweli</span></button>
+    <button type="button" class="larger" id="larger" hidden><svg class="icon" aria-hidden="true"><use href="#i-larger"/></svg><span id="larger-says"></span></button>
   </div>
   <div class="stage">
     <div id="map" role="region" aria-label="Map of these places"></div>
@@ -307,10 +330,12 @@ export const PLACES_APP_HTML = `<!doctype html>
   }
   function tierChip(p) {
     var t = Number(p.tier) || 0;
+    // "Unverified" on a place that nobody runs here yet reads like a warning.
+    var says = !t && p.unclaimed ? "Not claimed yet" : p.tierName || "Unverified";
     var chip = el("div", "tier");
     chip.setAttribute("data-t", String(t));
     if (TIER_ICONS[t]) chip.appendChild(icon(TIER_ICONS[t]));
-    chip.appendChild(el("span", null, p.tierName || "Unverified"));
+    chip.appendChild(el("span", null, says));
     return chip;
   }
 
@@ -349,9 +374,25 @@ export const PLACES_APP_HTML = `<!doctype html>
 
   // ---- links: the host opens them, because the iframe may not ----
 
-  function say(text) {
+  function say(text, copy) {
     var n = document.getElementById("note");
     n.textContent = text || ""; n.hidden = !text;
+    if (!copy) return;
+    var b = el("button", "btn", "Copy"); b.type = "button";
+    b.onclick = function () { copied(copy, function (ok) { b.textContent = ok ? "Copied" : "Hold your finger on it to copy it"; }); };
+    n.appendChild(b);
+  }
+  // Not every app lets a card use the clipboard, so the older way is tried as well.
+  function copied(text, then) {
+    function older() {
+      var t = el("textarea"), ok = false;
+      t.value = text; t.readOnly = true; t.style.position = "fixed"; t.style.opacity = "0";
+      document.body.appendChild(t); t.select(); t.setSelectionRange(0, text.length);
+      try { ok = document.execCommand("copy"); } catch (e) { /* refused */ }
+      t.remove(); then(ok);
+    }
+    if (!navigator.clipboard || !navigator.clipboard.writeText) return older();
+    navigator.clipboard.writeText(text).then(function () { then(true); }, older);
   }
   function link(label, iconId, url, cls) {
     var a = el("a", "btn" + (cls ? " " + cls : ""));
@@ -373,18 +414,20 @@ export const PLACES_APP_HTML = `<!doctype html>
     return a;
   }
   function go(url) {
-    var call = url.indexOf("tel:") === 0, waited = false;
+    var direct = /^(tel|mailto):/.exec(url), waited = false, wait;
     say("");
+    if (direct) {
+      // An app can say yes to these and still do nothing, so what to do then is there from the start.
+      var it = decodeURIComponent(url.slice(direct[0].length));
+      say((direct[1] === "tel" ? "If no call starts, the number is " : "If no email opens, the address is ") + it, it);
+      request("ui/open-link", { url: url }).catch(function () { /* said above */ });
+      return;
+    }
     // An app can take the request and never answer, or ask the person first.
-    var wait = setTimeout(function () {
-      waited = true;
-      say(call ? "If no call started, the number is " + url.slice(4) + "." : "If nothing opened, you can copy the link: " + url);
-    }, PATIENCE);
+    wait = setTimeout(function () { waited = true; say("If nothing opened, you can copy the link: " + url, url); }, PATIENCE);
     function refused() {
       clearTimeout(wait);
-      say(call
-        ? "This app can\\u2019t start a call. The number is " + url.slice(4) + "."
-        : "This app didn\\u2019t open the link. You can copy it: " + url);
+      say("This app didn\\u2019t open the link. You can copy it: " + url, url);
     }
     request("ui/open-link", { url: url }).then(function (r) {
       if (r && r.isError) return refused();
@@ -393,33 +436,40 @@ export const PLACES_APP_HTML = `<!doctype html>
     }, refused);
   }
   function web(url) { return /^https?:\\/\\//i.test(String(url || "")) ? String(url) : null; }
+  function telOf(phone) { return String(phone || "").replace(/[^+0-9]/g, ""); }
   function addTaps(parent, p) {
-    var tel = String(p.phone || "").replace(/[^+0-9]/g, "");
+    var tel = telOf(p.phone);
     if (tel) parent.appendChild(tap("Call " + p.name + " on " + p.phone, "i-phone", "tel:" + tel));
     if (p.lat == null || p.lng == null) return;
     var to = "Directions to " + p.name;
     var b = el("button", "tap way"); b.type = "button";
     b.setAttribute("aria-label", to); b.title = to;
-    b.setAttribute("aria-expanded", "false"); b.setAttribute("aria-controls", "ways");
     b.appendChild(icon("i-route"));
-    b.onclick = function () { if (b === asked) closeWays(); else openWays(b, to, p); };
+    asksWay(b, to, p);
     parent.appendChild(b);
+  }
+  function asksWay(b, to, p, under) {
+    b.setAttribute("aria-expanded", "false"); b.setAttribute("aria-controls", "ways");
+    b.onclick = function () { if (b === asked) closeWays(); else openWays(b, to, p, under); };
   }
 
   // ---- directions: the person picks the maps app, underneath the cards ----
 
   var MAPS_APPS = ${JSON.stringify(MAPS_APPS)};
-  var asked = null;
+  var asked = null, ways = document.getElementById("ways");
   function closeWays() {
     if (asked) asked.setAttribute("aria-expanded", "false");
     asked = null;
-    document.getElementById("ways").hidden = true;
+    ways.hidden = true;
+    app.insertBefore(ways, document.getElementById("detail"));
   }
-  function openWays(button, to, p) {
+  // Under the cards, or right under the button when that is among the details.
+  function openWays(button, to, p, under) {
     closeWays(); say("");
     asked = button;
     button.setAttribute("aria-expanded", "true");
-    var ways = document.getElementById("ways"), apps = el("div", "apps");
+    var apps = el("div", "apps");
+    if (under) button.parentNode.insertBefore(ways, button.nextSibling);
     ways.textContent = "";
     var title = el("h4", null, to); title.id = "ways-to";
     ways.appendChild(title);
@@ -472,8 +522,13 @@ export const PLACES_APP_HTML = `<!doctype html>
     if (next) pick.appendChild(el("div", "meta", "Next: " + next.name + ", " + when(next)));
     pick.onclick = function () { if (selected === p.id) close(); else select(p.id, true); };
     c.appendChild(pick);
+    c.appendChild(tierChip(p));
     var foot = el("div", "foot"), taps = el("div", "taps");
-    foot.appendChild(tierChip(p));
+    if (web(p.url)) {
+      var site = link("Open in Kweli", null, p.url, "primary site");
+      site.setAttribute("aria-label", "Open in Kweli: " + p.name);
+      foot.appendChild(site);
+    }
     addTaps(taps, p);
     foot.appendChild(taps);
     c.appendChild(foot);
@@ -509,6 +564,32 @@ export const PLACES_APP_HTML = `<!doctype html>
     showDetail(p);
   }
 
+  // Most places have a code and no street, and few people read codes, so what they know comes first.
+  function whereabouts(s, p) {
+    var a = s.address || {};
+    var street = a.streetAddress || [a.houseNumber, a.street].filter(Boolean).join(" ");
+    var town = a.city || a.addressLocality;
+    return street ? "Address: " + [street, town].filter(Boolean).join(", ") : whereLine(p) ? "Area: " + whereLine(p) : "";
+  }
+  function fact(tag, iconId, text) {
+    var n = el(tag, "fact");
+    if (tag === "button") n.type = "button";
+    n.appendChild(icon(iconId)); n.appendChild(el("span", null, text));
+    return n;
+  }
+  function addContacts(parent, s, p) {
+    if (s.plusCode) {
+      if (p.lat == null || p.lng == null) parent.appendChild(el("p", null, "Plus Code: " + s.plusCode));
+      else {
+        var code = fact("button", "i-route", "Plus Code: " + s.plusCode);
+        asksWay(code, "Directions to " + p.name, p, true);
+        parent.appendChild(code);
+      }
+    }
+    if (telOf(s.phone)) parent.appendChild(opens(fact("a", "i-phone", "Phone: " + s.phone), "tel:" + telOf(s.phone)));
+    if (/^[^\\s@]+@[^\\s@]+$/.test(s.email || ""))
+      parent.appendChild(opens(fact("a", "i-mail", "Email: " + s.email), "mailto:" + encodeURIComponent(s.email).replace("%40", "@")));
+  }
   function showDetail(p) {
     var d = document.getElementById("detail");
     d.textContent = "";
@@ -525,7 +606,6 @@ export const PLACES_APP_HTML = `<!doctype html>
     d.appendChild(actions);
     function drawActions(full) {
       actions.textContent = "";
-      actions.appendChild(link("Open in Kweli", null, full.url, "primary"));
       if (web(full.website)) {
         var w = link("Website", "i-web", web(full.website));
         w.setAttribute("aria-label", "Website of " + full.name);
@@ -542,13 +622,12 @@ export const PLACES_APP_HTML = `<!doctype html>
       if (!s) return;
       if (s.description) facts.appendChild(el("p", null, s.description));
       if (runBy(s)) facts.appendChild(el("p", null, runBy(s)));
-      var street = s.address && [s.address.houseNumber, s.address.street].filter(Boolean).join(" ");
-      if (street) facts.appendChild(el("p", null, "Address: " + street));
-      if (s.plusCode) facts.appendChild(el("p", null, "Plus Code: " + s.plusCode));
-      if (s.phone) facts.appendChild(el("p", null, "Phone: " + s.phone));
+      var at = whereabouts(s, p);
+      if (at) facts.appendChild(el("p", null, at));
+      addContacts(facts, s, p);
       on.textContent = "";
       addEvents(on, s.events);
-      drawActions({ name: p.name, url: s.url || p.url, website: s.website });
+      drawActions({ name: p.name, website: s.website });
     }).catch(function () { if (selected === p.id) facts.textContent = ""; });
   }
 
@@ -617,6 +696,17 @@ export const PLACES_APP_HTML = `<!doctype html>
       .then(function (r) { if (r && r.mode === "fullscreen") done = true; else instead(); }, instead);
   };
 
+  // One place has its own "Open in Kweli" on its card, and that is all there is to see.
+  function nameLarger() {
+    var out = opensSite();
+    var says = !out ? "Open full screen" : places.length ? "See all in Kweli" : "Open in Kweli";
+    larger.hidden = mode === "fullscreen" || (out && places.length === 1);
+    larger.classList.toggle("out", out);
+    larger.querySelector("use").setAttribute("href", out ? "#i-out" : "#i-larger");
+    document.getElementById("larger-says").textContent = says === "See all in Kweli" ? "See all" : says;
+    larger.setAttribute("aria-label", says); larger.title = says;
+  }
+
   // In full screen the host lays its own controls over the view.
   function applyLayout(ctx) {
     if (!ctx) ctx = {};
@@ -626,12 +716,8 @@ export const PLACES_APP_HTML = `<!doctype html>
     if (ctx.safeAreaInsets) insets = ctx.safeAreaInsets;
     var clear = mode === "fullscreen" && insets;
     root.classList.toggle("wide", mode === "fullscreen");
-    larger.hidden = mode === "fullscreen";
     if (ctx.platform) platform = ctx.platform;
-    var out = opensSite(), says = out ? "Open in Kweli" : "Open full screen";
-    larger.classList.toggle("out", out);
-    larger.querySelector("use").setAttribute("href", out ? "#i-out" : "#i-larger");
-    larger.setAttribute("aria-label", says); larger.title = says;
+    nameLarger();
     ["top", "right", "bottom", "left"].forEach(function (side) {
       document.body.style.setProperty("padding-" + side, (clear && Number(insets[side]) || 0) + "px");
     });
@@ -671,6 +757,7 @@ export const PLACES_APP_HTML = `<!doctype html>
     // The same search there: Kweli's own reads "pharmacy in Harare".
     var words = data ? [data.query, data.city].filter(Boolean).join(" in ") : "";
     site = places.length === 1 && web(places[0].url) || SITE + (words ? "?q=" + encodeURIComponent(words) : "");
+    nameLarger();
     hideMap(); selected = null; closeWays();
     document.getElementById("detail").classList.remove("open");
     var title = "Places";
@@ -731,7 +818,7 @@ export const PLACES_APP_HTML = `<!doctype html>
   }
   request("ui/initialize", {
     protocolVersion: "2026-01-26",
-    appInfo: { name: "Kweli places", version: "2.4.0" },
+    appInfo: { name: "Kweli places", version: "2.5.0" },
     appCapabilities: { availableDisplayModes: ["inline", "fullscreen"] }
   }).then(function (res) { start(res && res.hostContext); }, function () { start(null); });
 

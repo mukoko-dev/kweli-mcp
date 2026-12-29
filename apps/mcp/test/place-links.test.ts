@@ -100,7 +100,7 @@ describe("placeLinks: the organisation", () => {
     const commons = { _id: "hall", ownerEntityId: BUNDU_COMMONS_ID };
     expect(
       await linksOf(fake([org(BUNDU_COMMONS_ID)], []).client, commons),
-    ).toEqual({});
+    ).toEqual({ unclaimed: true });
     for (const more of [
       { isPrivateByDefault: true },
       { entityType: "family" },
@@ -112,12 +112,45 @@ describe("placeLinks: the organisation", () => {
 
   it("is not the organisation whose import the place came in", async () => {
     const park = { ...hall, sourceProvenance: { importedFrom: "tour-seed" } };
-    expect(await linksOf(fake([org("owner")], []).client, park)).toEqual({});
+    expect(await linksOf(fake([org("owner")], []).client, park)).toEqual({
+      unclaimed: true,
+    });
     const its = org("owner", { primaryPlaceId: "hall" });
     expect(await linksOf(fake([its], []).client, park)).toHaveProperty(
       "organization.id",
       "owner",
     );
+  });
+});
+
+describe("placeLinks: a place nobody has claimed", () => {
+  const unclaimed = async (
+    client: MongoClient,
+    place: LinkedPlaceRef = hall,
+  ) => (await linksOf(client, place)).unclaimed;
+  const standIn = org("owner", { sourceProvenance: { mirroredFrom: "osm" } });
+
+  it("is one whose organisation came from the map with it, or that has none", async () => {
+    expect(await unclaimed(fake([standIn], []).client)).toBe(true);
+    expect(await unclaimed(fake([], []).client, { _id: "hall" })).toBe(true);
+    expect(await unclaimed(fake([org("owner")], []).client)).toBeUndefined();
+  });
+
+  it("is not one with an approved claim, and a waiting claim changes nothing", async () => {
+    const claim = (status: string) => ({ _id: "c", placeId: "hall", status });
+    expect(
+      await unclaimed(fake([standIn, claim("approved")], []).client),
+    ).toBeUndefined();
+    expect(
+      await unclaimed(fake([standIn, claim("submitted")], []).client),
+    ).toBe(true);
+  });
+
+  it("says nothing when the claims or the owner can't be read", async () => {
+    for (const down of ["representativeClaims", "entities"])
+      expect(
+        await unclaimed(fake([standIn], [], [down]).client),
+      ).toBeUndefined();
   });
 });
 

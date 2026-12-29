@@ -152,7 +152,7 @@ for (const width of [320, 390]) {
     const host = await openCard(page);
     const button = host.card.locator("#larger");
     await show(host, { ...RESULTS.many, query: "pharmacy & more" });
-    await expect(button).toHaveText("Open in Kweli");
+    await expect(button).toHaveAccessibleName("See all in Kweli");
     const box = (await button.boundingBox())!;
     expect(box.height).toBeGreaterThanOrEqual(44);
     expect(host.opened).toEqual([]);
@@ -167,13 +167,16 @@ for (const width of [320, 390]) {
   });
 }
 
-test("its button opens a place found alone, a city, and a search without results", async ({
+test("its button opens a city and a search without results, and a place's own button opens the place", async ({
   page,
 }) => {
   const host = await openCard(page);
   const button = host.card.locator("#larger");
   await show(host, RESULTS.one);
-  await button.tap();
+  await expect(button).toBeHidden();
+  await host.card
+    .getByRole("link", { name: "Open in Kweli: Place 1", exact: true })
+    .tap();
   await show(host, RESULTS.many);
   await button.tap();
   await show(host, RESULTS.empty);
@@ -256,6 +259,107 @@ test("on a computer without full screen, or where it is refused or not answered,
   await button.tap();
   await expect.poll(() => host.opened).toHaveLength(3);
   expect(host.asked).toEqual([]);
+});
+
+// Claude Duet on an iPhone shows about this much of a card before "Show more".
+const OPENING = 380;
+for (const width of [390, 430]) {
+  for (const name of ["one", "one, long name"] as const) {
+    test(`"Open in Kweli" shows without "Show more": ${name}, ${width}px`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 760 });
+      const host = await openCard(page);
+      await show(host, RESULTS[name]);
+      // The map's library is out of reach here: give the map its room back.
+      await expect(host.card.locator("#app")).toHaveClass(/nomap/);
+      await host.card
+        .locator("#app")
+        .evaluate((app) => app.classList.remove("nomap"));
+      const box = (await host.card.locator(".site").boundingBox())!;
+      expect(box.y + box.height).toBeLessThanOrEqual(OPENING);
+    });
+  }
+}
+
+const DETAIL = {
+  address: { houseNumber: "12", street: "Samora Machel Avenue", city: "Harare" },
+  plusCode: "5GJG5XGJ+9W",
+  phone: "+263 242 000 000",
+  email: "hello+shop@example.org",
+};
+
+test("the code opens the maps apps, the phone number a call, the address an email", async ({
+  page,
+}, info) => {
+  const host = await openCard(page, {}, DETAIL);
+  await show(host, RESULTS.one);
+  const { card, opened } = host;
+  await expect(card.locator(".facts")).toContainText(
+    /Address: 12 Samora Machel Avenue, Harare.*Plus Code: 5GJG5XGJ\+9W.*Phone: .*Email: /s,
+  );
+  const code = card.getByRole("button", { name: /^Plus Code/ });
+  for (const row of await card.locator(".fact").all())
+    expect((await row.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+
+  await code.tap();
+  await expect(code).toHaveAttribute("aria-expanded", "true");
+  await expect.poll(() => layout(host)).toEqual(WHOLE);
+  await page.screenshot({ path: info.outputPath("maps.png"), fullPage: true });
+  // Right under the code, not above the details.
+  const ways = (await card.locator("#ways").boundingBox())!;
+  expect(ways.y).toBeGreaterThan((await code.boundingBox())!.y);
+  await card.getByRole("link", { name: "Apple Maps" }).tap();
+  await code.tap();
+  await expect(card.locator("#ways")).toBeHidden();
+  // The icon on the card still opens them under the cards.
+  await card.locator(".way").tap();
+  await expect(card.locator("#ways")).toBeVisible();
+  await expect(card.locator("#app > #ways")).toHaveCount(1);
+
+  const note = card.locator("#note");
+  await card.getByRole("link", { name: /^Phone/ }).tap();
+  // An app can say yes and still start no call.
+  await expect(note).toContainText("the number is +263242000000");
+  await card.getByRole("link", { name: /^Email/ }).tap();
+  await expect(note).toContainText("the address is hello+shop@example.org");
+  await note.getByRole("button", { name: "Copy" }).tap();
+  await expect(note.getByRole("button")).toHaveText(/^(Copied|Hold)/);
+  await expect
+    .poll(() => opened)
+    .toEqual([
+      expect.stringContaining("https://maps.apple.com/directions"),
+      "tel:+263242000000",
+      "mailto:hello%2Bshop@example.org",
+    ]);
+});
+
+test("without a street, the area comes before the code", async ({ page }) => {
+  const host = await openCard(page, {}, { plusCode: "5GJG5XGJ+9W" });
+  await show(host, RESULTS.one);
+  await expect(host.card.locator(".facts")).toContainText(
+    /Area: Harare, Zimbabwe.*Plus Code/s,
+  );
+  await expect(host.card.locator(".fact")).toHaveCount(1);
+});
+
+test("says that a place isn't claimed yet only when nobody has, and nothing is checked", async ({
+  page,
+}) => {
+  const host = await openCard(page);
+  await show(host, {
+    ...RESULTS.many,
+    places: [
+      { ...place(0), unclaimed: true },
+      place(5),
+      { ...place(2), unclaimed: true },
+    ],
+  });
+  await expect(host.card.locator(".tier")).toHaveText([
+    "Not claimed yet",
+    "Unverified",
+    "Contact",
+  ]);
 });
 
 test("starts again from nothing, and shows the same places", async ({
