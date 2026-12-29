@@ -7,6 +7,10 @@ All notable changes to this repository are documented here. The format follows
 
 ### Changed
 
+- **The places card's zoom buttons look like Kweli's.** They are two round
+  buttons in one pill, as on the maps of the website, in place of the map
+  library's white square, and they follow dark mode
+  ([#137](https://github.com/mukoko-dev/kweli-mcp/issues/137)).
 - **Kweli in numbers is a card.** `kweli_get_open_stats` now draws the places,
   countries, organizations and verified records Kweli lists, each with what it
   counts, and the countries with the most places. It counts only what people
