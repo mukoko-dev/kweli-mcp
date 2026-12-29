@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { PLACES_APP_HTML } from "../src/places-app";
 import { openCard, type Host } from "./host";
 
 function place(n: number, name = `Place ${n}`) {
@@ -460,3 +461,118 @@ test("asks the host to open the map's credits, and stays", async ({ page }) => {
   await expect.poll(() => host.opened).toEqual(["https://maps.nyuchi.com/"]);
   await expect(host.card.locator("#title")).toBeVisible();
 });
+
+// The zoom buttons as maplibre-gl 5.24.2 makes and styles them. The rest of
+// the library is out of reach here, so it stands still.
+const ZOOM_LIBRARY = `<script>
+  const css = document.createElement("style");
+  css.textContent = \`
+    .maplibregl-ctrl-top-left, .maplibregl-ctrl-top-right { pointer-events: none; position: absolute; z-index: 2; top: 0; }
+    .maplibregl-ctrl-top-right { right: 0; }
+    .maplibregl-ctrl { clear: both; pointer-events: auto; transform: translate(0); }
+    .maplibregl-ctrl-top-right .maplibregl-ctrl { float: right; margin: 10px 10px 0 0; }
+    .maplibregl-ctrl-group { background: #fff; border-radius: 4px; }
+    .maplibregl-ctrl-group:not(:empty) { box-shadow: 0 0 0 2px rgba(0,0,0,.1); }
+    .maplibregl-ctrl-group button { background-color: transparent; border: 0; box-sizing: border-box; cursor: pointer; display: block; height: 29px; outline: none; padding: 0; width: 29px; }
+    .maplibregl-ctrl-group button+button { border-top: 1px solid #ddd; }
+    .maplibregl-ctrl button .maplibregl-ctrl-icon { background-position: 50%; background-repeat: no-repeat; display: block; height: 100%; width: 100%; }
+    .maplibregl-ctrl button:disabled .maplibregl-ctrl-icon { opacity: .25; }
+    .maplibregl-ctrl-group button:focus:first-child { border-radius: 4px 4px 0 0; }
+    .maplibregl-ctrl-group button:focus:last-child { border-radius: 0 0 4px 4px; }\`;
+  class Bounds { extend() {} }
+  class Still { on() {} addTo() { return this; } setLngLat() { return this; } }
+  window.zoomed = [];
+  window.maplibregl = {
+    LngLatBounds: Bounds,
+    Marker: Still,
+    AttributionControl: Still,
+    NavigationControl: class {
+      onAdd() {
+        const group = document.createElement("div");
+        group.className = "maplibregl-ctrl maplibregl-ctrl-group";
+        for (const [name, says] of [["in", "Zoom in"], ["out", "Zoom out"]]) {
+          const button = document.createElement("button");
+          button.type = "button";
+          button.className = "maplibregl-ctrl-zoom-" + name;
+          button.title = says;
+          button.setAttribute("aria-label", says);
+          button.innerHTML = '<span class="maplibregl-ctrl-icon" aria-hidden="true"></span>';
+          button.onclick = () => window.zoomed.push(name);
+          group.append(button);
+        }
+        return group;
+      }
+    },
+    Map: class extends Still {
+      constructor() {
+        super();
+        document.head.append(css);
+      }
+      addControl(control, corner) {
+        if (!control.onAdd) return;
+        const at = document.createElement("div");
+        at.className = "maplibregl-ctrl-" + corner;
+        at.append(control.onAdd());
+        document.getElementById("map").append(at);
+      }
+      easeTo() {} flyTo() {} setStyle() {} resize() {} remove() {}
+      getZoom() { return 12; }
+    },
+  };
+</script>`;
+
+for (const theme of ["light", "dark"] as const) {
+  test(`zooms with two round buttons in one pill: ${theme}`, async ({
+    page,
+  }, info) => {
+    const host = await openCard(
+      page,
+      { theme },
+      undefined,
+      PLACES_APP_HTML.replace("<script>", () => `${ZOOM_LIBRARY}<script>`),
+    );
+    await show(host, RESULTS.many);
+    const group = host.card.locator(".maplibregl-ctrl-group");
+    await expect(group).toBeVisible();
+    await page.screenshot({
+      path: info.outputPath(`zoom-${theme}.png`),
+      fullPage: true,
+    });
+
+    const look = await group.evaluate((g) => {
+      const s = getComputedStyle(g);
+      const app = getComputedStyle(document.getElementById("app")!);
+      return {
+        shadow: s.boxShadow,
+        onTheCard: s.backgroundColor === app.backgroundColor,
+        round: parseFloat(s.borderRadius) >= g.clientWidth / 2,
+      };
+    });
+    expect(look).toEqual({ shadow: "none", onTheCard: true, round: true });
+
+    // Clear of the cards, which start where the open map ends.
+    const pill = (await group.boundingBox())!;
+    const cards = (await host.card.locator("#row").boundingBox())!;
+    expect(pill.y + pill.height).toBeLessThan(cards.y);
+
+    for (const name of ["Zoom in", "Zoom out"]) {
+      const button = host.card.getByRole("button", { name });
+      const box = (await button.boundingBox())!;
+      expect(box.width).toBe(box.height);
+      expect(box.width).toBeGreaterThanOrEqual(36);
+      await expect(button.locator("svg")).toBeVisible();
+      await button.tap();
+      await button.focus();
+      expect(
+        await button.evaluate((b) =>
+          parseFloat(getComputedStyle(b).borderRadius),
+        ),
+      ).toBeGreaterThanOrEqual(box.width / 2);
+    }
+    expect(
+      await group.evaluate(
+        () => (window as unknown as { zoomed: string[] }).zoomed,
+      ),
+    ).toEqual(["in", "out"]);
+  });
+}

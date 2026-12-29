@@ -166,7 +166,19 @@ export const PLACES_APP_HTML = `<!doctype html>
   .nomap #map { display: none; }
   #map .maplibregl-ctrl-attrib { background: var(--bg); color: var(--muted); }
   #map .maplibregl-ctrl-attrib a { color: inherit; }
-  @media (pointer: coarse) { #map .maplibregl-ctrl-group button { width: 45px; height: 45px; } }
+  #map .maplibregl-ctrl-top-left { max-width: calc(100% - 68px); }
+  /* The library's own zoom buttons, as Kweli's maps draw them: two round ones in one pill.
+     The pseudo-element makes the 45px that a finger needs. */
+  #map .maplibregl-ctrl-group { display: grid; gap: 3px; margin: 9px 9px 0 0; padding: 3px; border: 1px solid var(--line);
+    border-radius: 999px; background: var(--bg); color: var(--fg); box-shadow: none; }
+  #map .maplibregl-ctrl-group button { position: relative; display: grid; place-items: center; width: 42px; height: 42px;
+    border: 0; border-radius: 999px; background: none; color: inherit; box-shadow: none; }
+  #map .maplibregl-ctrl-group button::after { content: ""; position: absolute; inset: -1.5px; }
+  #map .maplibregl-ctrl-group button:not(:disabled):active { background: var(--surface); }
+  #map .maplibregl-ctrl-group button:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; }
+  #map .maplibregl-ctrl-icon { display: grid; place-items: center; background-image: none; font-size: 20px; }
+  @media (hover: hover) { #map .maplibregl-ctrl-group button:not(:disabled):hover { background: var(--surface); } }
+  @media (hover: hover) and (pointer: fine) { #map .maplibregl-ctrl-group button { width: 36px; height: 36px; } }
   .pin { display: grid; place-items: center; min-width: 32px; height: 32px; padding: 0 9px; border-radius: 999px;
     background: var(--bg); color: var(--fg); border: 2px solid var(--fg);
     font: 600 15px/1 inherit; font-family: inherit; box-shadow: 0 1px 4px rgba(0,0,0,.3); cursor: pointer; position: relative; }
@@ -255,6 +267,8 @@ export const PLACES_APP_HTML = `<!doctype html>
   <symbol id="i-larger" viewBox="0 0 24 24"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></symbol>
   <symbol id="i-out" viewBox="0 0 24 24"><path d="M15 3h6v6M21 3l-10 10M18 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h5"/></symbol>
   <symbol id="i-more" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
   <symbol id="i-route" viewBox="0 0 24 24"><path d="M3 11 22 2l-9 19-2-8-8-2z"/></symbol>
   <symbol id="i-phone" viewBox="0 0 24 24"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3 19.5 19.5 0 0 1-6-6 19.8 19.8 0 0 1-3-8.7A2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8.1 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/></symbol>
   <symbol id="i-mail" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-10 6L2 7"/></symbol>
@@ -686,10 +700,15 @@ export const PLACES_APP_HTML = `<!doctype html>
         // One watcher of sizes, at the end of this script, or the two set each other off.
         trackResize: false,
         // Clear of the credit above, the zoom buttons on the right and the cards below.
-        bounds: bounds, fitBoundsOptions: { padding: { top: 40, right: 72, bottom: cardsHeight() + 22, left: 27 }, maxZoom: 15 }
+        bounds: bounds, fitBoundsOptions: { padding: { top: 40, right: 77, bottom: cardsHeight() + 22, left: 27 }, maxZoom: 15 }
       });
     } catch (e) { hideMap(); return; }
     map.addControl(new gl.NavigationControl({ showCompass: false }), "top-right");
+    // Mzizi's icons in the library's buttons, which keep their names and stop at the last zoom.
+    [["in", "i-plus"], ["out", "i-minus"]].forEach(function (z) {
+      var at = document.querySelector("#map .maplibregl-ctrl-zoom-" + z[0] + " .maplibregl-ctrl-icon");
+      if (at) at.replaceChildren(icon(z[1]));
+    });
     map.addControl(new gl.AttributionControl({ compact: false }), "top-left");
     var slow = setTimeout(hideMap, 30000);
     map.on("load", function () { clearTimeout(slow); });
