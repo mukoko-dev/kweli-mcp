@@ -683,6 +683,8 @@ export const PLACES_APP_HTML = `<!doctype html>
     try {
       map = new gl.Map({
         container: "map", style: styleUrl(), attributionControl: false,
+        // One watcher of sizes, at the end of this script, or the two set each other off.
+        trackResize: false,
         // Clear of the credit above, the zoom buttons on the right and the cards below.
         bounds: bounds, fitBoundsOptions: { padding: { top: 40, right: 72, bottom: cardsHeight() + 22, left: 27 }, maxZoom: 15 }
       });
@@ -856,7 +858,12 @@ export const PLACES_APP_HTML = `<!doctype html>
     appCapabilities: { availableDisplayModes: ["inline", "fullscreen"] }
   }).then(function (res) { start(res && res.hostContext); }, function () { start(null); });
 
-  if (window.ResizeObserver) new ResizeObserver(tellSize).observe(document.body);
+  // The map is resized in the next frame: a change of layout from inside the watcher is a loop,
+  // which the browser reports as an error (seen in WebKit when the card opens).
+  if (window.ResizeObserver) new ResizeObserver(function () {
+    tellSize();
+    requestAnimationFrame(function () { if (map) map.resize(); });
+  }).observe(document.body);
 })();
 </script>
 </body>
