@@ -118,10 +118,11 @@ All notable changes to this repository are documented here. The format follows
 
 ### Fixed
 
-- **The places card no longer trips over its own size when it opens.** The card
-  and the map library each watched for changes of size and could set each other
-  off, which WebKit reports as an error and the release check counts as a
-  fault. One watcher is left, and the map follows it in the next frame.
+- **The cards no longer trip over their own size when they open.** A card
+  measured itself from inside its size watcher. WebKit then laid the page out
+  again and reported the new size as an error, about once in 25 openings,
+  which the release check counts as a fault. Both cards now measure in the
+  next frame, and the map follows there too.
 - **A swipe moves to the next place in the places card**
   ([#127](https://github.com/mukoko-dev/kweli-mcp/issues/127)). An iPhone
   didn't scroll the row of places at all. It now glides freely, without

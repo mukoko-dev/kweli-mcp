@@ -201,7 +201,9 @@ export const STATS_APP_HTML = `<!doctype html>
     appInfo: { name: "Kweli in numbers", version: "1.0.0" },
     appCapabilities: { availableDisplayModes: ["inline"] }
   }).then(function (res) { start(res && res.hostContext); }, function () { start(null); });
-  if (window.ResizeObserver) new ResizeObserver(tellSize).observe(document.body);
+  // In the next frame: measuring from inside the watcher makes WebKit lay the page out again,
+  // and it reports the new size as a loop.
+  if (window.ResizeObserver) new ResizeObserver(function () { requestAnimationFrame(tellSize); }).observe(document.body);
 })();
 </script>
 </body>
