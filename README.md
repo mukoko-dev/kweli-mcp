@@ -102,7 +102,7 @@ enqueue real work on the agents.
 | `kweli_get_place`        | One place by id or slug                 |
 | `kweli_get_organization` | An organization's public trust profile  |
 | `kweli_get_verification` | The tier for a place or an organization |
-| `kweli_get_open_stats`   | Open aggregates over the whole graph    |
+| `kweli_get_open_stats`   | Kweli in numbers, drawn as a card       |
 
 The server runs on the official MCP TypeScript SDK v2
 (`@modelcontextprotocol/server`). It is stateless Streamable HTTP with a fresh

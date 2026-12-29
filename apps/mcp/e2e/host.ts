@@ -1,5 +1,5 @@
 /**
- * A host for the places card: the official MCP Apps bridge, with the card in
+ * A host for Kweli's cards: the official MCP Apps bridge, with the card in
  * a sandboxed iframe that gets exactly the height the card asks for and clips
  * the rest, as Claude does in a conversation.
  *
@@ -42,6 +42,7 @@ export async function openCard(
   context: McpUiHostContext = {},
   /** What `kweli_get_place` answers with. */
   detail?: Record<string, unknown>,
+  html: string = PLACES_APP_HTML,
 ): Promise<Host> {
   // Nothing outside the card is needed: without its library the map gives way
   // to the cards, which is the layout these tests measure.
@@ -116,7 +117,7 @@ export async function openCard(
       fresh.style.height = "";
       fresh.srcdoc = html;
       old.replaceWith(fresh);
-    }, PLACES_APP_HTML);
+    }, html);
     await ready;
     return {
       bridge,

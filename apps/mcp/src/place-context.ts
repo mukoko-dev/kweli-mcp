@@ -62,6 +62,15 @@ export interface PlaceContext {
   url: string;
 }
 
+/** What every read of an area asks for, so the cache holds whole answers. */
+const GEO_FIELDS = {
+  name: 1,
+  slug: 1,
+  geoType: 1,
+  isoCode: 1,
+  geo: 1,
+} as const;
+
 type Cached = { doc: GeoDoc | CategoryDoc | null; until: number };
 const cache = new Map<string, Cached>();
 
@@ -209,6 +218,29 @@ function placeUrl(
   ].join("/");
 }
 
+/** The names of these countries, by id. Never throws: a name it can't read is left out. */
+export async function countryNames(
+  client: MongoClient,
+  ids: string[],
+  maxTimeMS: number,
+): Promise<Map<string, string>> {
+  try {
+    const docs = await byId<GeoDoc>(
+      client,
+      COLLECTION.placesGeo,
+      ids,
+      GEO_FIELDS,
+      maxTimeMS,
+    );
+    return new Map(
+      [...docs].flatMap(([id, doc]) => (doc.name ? [[id, doc.name]] : [])),
+    );
+  } catch (error) {
+    console.error("[kweli-mcp] country lookup failed:", error);
+    return new Map();
+  }
+}
+
 /** One context per place, in the same order. Never throws. */
 export async function placeContexts(
   client: MongoClient,
@@ -227,7 +259,7 @@ export async function placeContexts(
           p.hierarchy?.provinceId,
           p.hierarchy?.countryId,
         ]),
-        { name: 1, slug: 1, geoType: 1, isoCode: 1, geo: 1 },
+        GEO_FIELDS,
         maxTimeMS,
       ),
       byId<CategoryDoc>(
