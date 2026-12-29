@@ -79,10 +79,11 @@ function fakeMongo(data: Record<string, Record<string, Doc[]>>): MongoClient {
             rows().find((d) => matches(d, filter)) ?? null,
           countDocuments: async (filter: Doc) =>
             rows().filter((d) => matches(d, filter)).length,
-          // The one shape the server asks for: a $match, then a count per group.
-          aggregate: ([match, group]: Doc[]) => ({
+          // The shapes the server asks for: a count per group, of what a $match lets through.
+          aggregate: (stages: Doc[]) => ({
             toArray: async () => {
-              const { _id } = group!.$group as { _id: Doc };
+              const { $match = {} } = stages.find((s) => "$match" in s) ?? {};
+              const { _id } = stages.find((s) => "$group" in s)!.$group as Doc;
               const read = (doc: Doc, expr: unknown): unknown =>
                 typeof expr === "string"
                   ? expr
@@ -103,7 +104,7 @@ function fakeMongo(data: Record<string, Record<string, Doc[]>>): MongoClient {
                       );
               const groups = new Map<string, { _id: unknown; count: number }>();
               for (const doc of rows()) {
-                if (!matches(doc, match!.$match as Doc)) continue;
+                if (!matches(doc, $match as Doc)) continue;
                 const id = read(doc, _id);
                 const key = JSON.stringify(id);
                 const seen = groups.get(key) ?? { _id: id, count: 0 };
