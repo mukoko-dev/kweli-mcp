@@ -5,6 +5,13 @@ All notable changes to this repository are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- **The places card no longer trips over its own size when it opens.** The card
+  and the map library each watched for changes of size and could set each other
+  off, which WebKit reports as an error and the release check counts as a
+  fault. One watcher is left, and the map follows it in the next frame.
+
 ### Changed
 
 - **Kweli in numbers is a card.** `kweli_get_open_stats` now draws the places,

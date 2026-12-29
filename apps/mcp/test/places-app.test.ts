@@ -48,6 +48,14 @@ describe("places map view", () => {
     expect(PLACES_APP_HTML).toContain(`src: url("${NOTO_SERIF}")`);
   });
 
+  it("has one watcher of sizes, which changes nothing until the next frame", () => {
+    expect(PLACES_APP_HTML).toContain("trackResize: false");
+    expect(PLACES_APP_HTML.match(/new ResizeObserver/g)).toHaveLength(1);
+    expect(PLACES_APP_HTML).toMatch(
+      /requestAnimationFrame\(function \(\) \{ if \(map\) map\.resize\(\); \}\)/,
+    );
+  });
+
   it("has a script that parses", () => {
     const parts = PLACES_APP_HTML.split("<script>");
     expect(parts).toHaveLength(2);
