@@ -576,3 +576,18 @@ for (const theme of ["light", "dark"] as const) {
     ).toEqual(["in", "out"]);
   });
 }
+
+// WebKit reported this about once in 25 openings when the card measured itself
+// from inside its size watcher (#132), so the card is opened many times.
+test("opens again and again with no error in the page", async ({ page }) => {
+  test.setTimeout(90_000);
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  let host = await openCard(page);
+  for (let i = 0; i < 100; i++) {
+    if (i) host = await host.restart();
+    await show(host, RESULTS.many);
+    await page.waitForTimeout(100);
+  }
+  expect(errors).toEqual([]);
+});
