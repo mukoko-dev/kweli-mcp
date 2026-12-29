@@ -48,11 +48,11 @@ describe("places map view", () => {
     expect(PLACES_APP_HTML).toContain(`src: url("${NOTO_SERIF}")`);
   });
 
-  it("has one watcher of sizes, which changes nothing until the next frame", () => {
+  it("has one watcher of sizes, which measures and changes nothing until the next frame", () => {
     expect(PLACES_APP_HTML).toContain("trackResize: false");
     expect(PLACES_APP_HTML.match(/new ResizeObserver/g)).toHaveLength(1);
     expect(PLACES_APP_HTML).toMatch(
-      /requestAnimationFrame\(function \(\) \{ if \(map\) map\.resize\(\); \}\)/,
+      /new ResizeObserver\(function \(\) \{\s+requestAnimationFrame\(function \(\) \{ tellSize\(\); if \(map\) map\.resize\(\); \}\);\s+\}\)/,
     );
   });
 

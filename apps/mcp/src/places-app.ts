@@ -858,11 +858,10 @@ export const PLACES_APP_HTML = `<!doctype html>
     appCapabilities: { availableDisplayModes: ["inline", "fullscreen"] }
   }).then(function (res) { start(res && res.hostContext); }, function () { start(null); });
 
-  // The map is resized in the next frame: a change of layout from inside the watcher is a loop,
-  // which the browser reports as an error (seen in WebKit when the card opens).
+  // All in the next frame: measuring from inside the watcher makes WebKit lay the page out again,
+  // and it reports the new size as a loop.
   if (window.ResizeObserver) new ResizeObserver(function () {
-    tellSize();
-    requestAnimationFrame(function () { if (map) map.resize(); });
+    requestAnimationFrame(function () { tellSize(); if (map) map.resize(); });
   }).observe(document.body);
 })();
 </script>
