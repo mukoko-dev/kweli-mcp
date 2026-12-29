@@ -1,0 +1,92 @@
+/**
+ * A host for the places card: the official MCP Apps bridge, with the card in
+ * a sandboxed iframe that gets exactly the height the card asks for and clips
+ * the rest, as Claude does in a conversation.
+ *
+ * The bridge runs in the test and talks to the page through a transport, so
+ * nothing has to be bundled for the browser.
+ */
+
+import {
+  AppBridge,
+  type McpUiHostContext,
+} from "@modelcontextprotocol/ext-apps/app-bridge";
+import type { FrameLocator, Page } from "@playwright/test";
+import { PLACES_APP_HTML } from "../src/places-app";
+
+type Transport = Parameters<AppBridge["connect"]>[0];
+type Message = Parameters<Transport["send"]>[0];
+
+const HOST_URL = "https://host.example/";
+const HOST_HTML = `<!doctype html><meta charset="utf-8" />
+<style>body { margin: 0; background: #faf9f5; } iframe { display: block; border: 0; width: 100%; height: 0; }</style>
+<iframe id="card" sandbox="allow-scripts"></iframe>
+<script>addEventListener("message", (e) => window.toHost(e.data));</script>`;
+
+export interface Host {
+  bridge: AppBridge;
+  /** What is inside the iframe. */
+  card: FrameLocator;
+  /** Every height the card asked for, in order. */
+  heights: number[];
+}
+
+export async function openCard(
+  page: Page,
+  context: McpUiHostContext = {},
+): Promise<Host> {
+  // Nothing outside the card is needed: without its library the map gives way
+  // to the cards, which is the layout these tests measure.
+  await page.route("**/*", (route) =>
+    route.request().url() === HOST_URL
+      ? route.fulfill({ contentType: "text/html", body: HOST_HTML })
+      : route.abort(),
+  );
+
+  const transport: Transport = {
+    start: () => Promise.resolve(),
+    send: (message: Message) =>
+      page.evaluate((m) => {
+        const frame = document.querySelector<HTMLIFrameElement>("#card")!;
+        frame.contentWindow!.postMessage(m, "*");
+      }, message),
+    close: () => Promise.resolve(),
+  };
+  await page.exposeFunction("toHost", (message: Message) =>
+    transport.onmessage?.(message),
+  );
+  await page.goto(HOST_URL);
+
+  const heights: number[] = [];
+  const bridge = new AppBridge(
+    null,
+    { name: "test host", version: "1.0.0" },
+    { openLinks: {}, serverTools: {} },
+    {
+      hostContext: {
+        theme: "light",
+        displayMode: "inline",
+        availableDisplayModes: ["inline", "fullscreen"],
+        platform: "mobile",
+        ...context,
+      },
+    },
+  );
+  bridge.oncalltool = () => Promise.resolve({ content: [] });
+  bridge.addEventListener("sizechange", ({ height }) => {
+    if (height === undefined) return;
+    heights.push(height);
+    void page.evaluate((h) => {
+      document.querySelector<HTMLElement>("#card")!.style.height = `${h}px`;
+    }, height);
+  });
+  const ready = new Promise<void>((resolve) => {
+    bridge.addEventListener("initialized", () => resolve());
+  });
+  await bridge.connect(transport);
+  await page.evaluate((html) => {
+    document.querySelector<HTMLIFrameElement>("#card")!.srcdoc = html;
+  }, PLACES_APP_HTML);
+  await ready;
+  return { bridge, card: page.frameLocator("#card"), heights };
+}

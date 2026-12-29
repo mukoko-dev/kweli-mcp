@@ -36,3 +36,34 @@ jobs:
       - run: pnpm test
 
       - run: pnpm build
+
+  # The places card as a chat app draws it: hosted by the official MCP Apps
+  # bridge, in WebKit (Claude's iPhone app) and Chromium.
+  places-card:
+    name: Places card in a browser
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 10.15.0
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - run: pnpm --filter ./apps/mcp exec playwright install --with-deps webkit chromium
+
+      - run: pnpm --filter ./apps/mcp test:card
+
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        if: ${{ !cancelled() }}
+        with:
+          name: places-card
+          path: apps/mcp/test-results
+          if-no-files-found: ignore
+          retention-days: 7
