@@ -90,6 +90,16 @@ describe("places map view", () => {
     );
   });
 
+  it("keeps its icon symbols out of the page's flow", () => {
+    // `hidden` does nothing on an SVG: it took a line above the card, and the
+    // host cut that much off the bottom. e2e/ checks this in real browsers.
+    expect(PLACES_APP_HTML).not.toMatch(/<svg[^>]*\shidden/);
+  });
+
+  it("answers the host before it is moved or closed", () => {
+    expect(PLACES_APP_HTML).toContain("ui/resource-teardown");
+  });
+
   it("never writes community text as HTML", () => {
     expect(PLACES_APP_HTML).not.toContain("innerHTML");
   });

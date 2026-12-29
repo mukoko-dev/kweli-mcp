@@ -20,7 +20,7 @@ type Message = Parameters<Transport["send"]>[0];
 const HOST_URL = "https://host.example/";
 const HOST_HTML = `<!doctype html><meta charset="utf-8" />
 <style>body { margin: 0; background: #faf9f5; } iframe { display: block; border: 0; width: 100%; height: 0; }</style>
-<iframe id="card" sandbox="allow-scripts"></iframe>
+<iframe id="card" sandbox="allow-scripts allow-same-origin"></iframe>
 <script>addEventListener("message", (e) => window.toHost(e.data));</script>`;
 
 export interface Host {
@@ -48,7 +48,7 @@ export async function openCard(
     send: (message: Message) =>
       page.evaluate((m) => {
         const frame = document.querySelector<HTMLIFrameElement>("#card")!;
-        frame.contentWindow!.postMessage(m, "*");
+        frame.contentWindow!.postMessage(m, location.origin);
       }, message),
     close: () => Promise.resolve(),
   };

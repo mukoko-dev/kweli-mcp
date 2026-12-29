@@ -112,6 +112,12 @@ All notable changes to this repository are documented here. The format follows
 
 ### Fixed
 
+- **The places card shows in full, and answers the app it is in.** An empty
+  line above it, left by its icon symbols, cost it as much off the bottom. It
+  now reports the height of all it draws, answers when the app asks to move or
+  close it, and keeps clear of the app's controls in full screen. Tests host
+  it in WebKit and Chromium
+  ([#117](https://github.com/mukoko-dev/kweli-mcp/issues/117)).
 - **The places map card shows what Kweli knows, on Nyuchi Maps.** Search rows
   and `kweli_get_place` now carry the area, country and category a place points
   at, its tier in words (`tierName`), its Plus Code and a directions link, and

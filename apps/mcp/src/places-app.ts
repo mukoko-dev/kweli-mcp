@@ -135,6 +135,8 @@ export const PLACES_APP_HTML = `<!doctype html>
   .head { display: flex; align-items: center; gap: 9px; padding: 9px 14px; border-bottom: 1px solid var(--line); font-weight: 600; }
   .head span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .head svg { flex: none; color: var(--brand); }
+  /* Not "hidden", which only works on HTML: an SVG left in the flow takes an empty line. */
+  .symbols { position: absolute; width: 0; height: 0; overflow: hidden; }
   .icon { width: 1em; height: 1em; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
   /* The padding is the part of the map the cards leave open. */
   .stage { position: relative; padding-top: 170px; }
@@ -213,7 +215,7 @@ export const PLACES_APP_HTML = `<!doctype html>
 </style>
 </head>
 <body>
-<svg width="0" height="0" hidden>
+<svg class="symbols" aria-hidden="true">
   <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 22s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12z"/><circle cx="12" cy="10" r="2.5"/></symbol>
   <symbol id="i-more" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
   <symbol id="i-route" viewBox="0 0 24 24"><path d="M3 11 22 2l-9 19-2-8-8-2z"/></symbol>
@@ -243,6 +245,7 @@ export const PLACES_APP_HTML = `<!doctype html>
   var root = document.documentElement;
   var app = document.getElementById("app");
   var places = [], markers = {}, map = null, selected = null, theme = "light";
+  var ready = false, told = null, mode = "inline", insets = null;
   var calm = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   // Tier 2 is a checked phone or email, so it wears the phone, as Mzizi's badge does.
   var TIER_ICONS = { 1: "i-tier-1", 2: "i-phone", 3: "i-tier-3", 4: "i-tier-4" };
@@ -569,6 +572,36 @@ export const PLACES_APP_HTML = `<!doctype html>
     if (String(ev.blockedURI).indexOf("blob") === 0) hideMap();
   });
 
+  // In full screen the host lays its own controls over the view.
+  function applyLayout(ctx) {
+    if (!ctx) return;
+    // A host that moves the view measures it afresh.
+    if (ctx.displayMode && ctx.displayMode !== mode) { mode = ctx.displayMode; told = null; }
+    if (ctx.safeAreaInsets) insets = ctx.safeAreaInsets;
+    var clear = mode === "fullscreen" && insets;
+    ["top", "right", "bottom", "left"].forEach(function (side) {
+      document.body.style.setProperty("padding-" + side, (clear && Number(insets[side]) || 0) + "px");
+    });
+    tellSize();
+  }
+
+  // The host gives the view the height it asks for and cuts off the rest, so
+  // this is the height of the whole page, not of the card alone.
+  function tellSize() {
+    if (!ready) return;
+    var r = document.body.getBoundingClientRect();
+    var size = { width: Math.ceil(r.width), height: Math.ceil(r.height) };
+    if (told && told.width === size.width && told.height === size.height) return;
+    told = size;
+    notify("ui/notifications/size-changed", size);
+  }
+
+  // The host waits for these answers: without the first it can't move or close the view.
+  function answer(m) {
+    if (m.method === "ui/resource-teardown" || m.method === "ping") post({ jsonrpc: "2.0", id: m.id, result: {} });
+    else post({ jsonrpc: "2.0", id: m.id, error: { code: -32601, message: "Method not found" } });
+  }
+
   function applyTheme(ctx) {
     if (!ctx) return;
     if (ctx.theme) {
@@ -615,6 +648,10 @@ export const PLACES_APP_HTML = `<!doctype html>
       if (m.error) p.reject(m.error); else p.resolve(m.result);
       return;
     }
+    if (m.id != null) {
+      if (m.method) answer(m);
+      return;
+    }
     if (m.method === "ui/notifications/tool-input") {
       var a = (m.params && m.params.arguments) || {};
       if (a.city || a.query) document.getElementById("title").textContent =
@@ -623,26 +660,26 @@ export const PLACES_APP_HTML = `<!doctype html>
       render(m.params && m.params.structuredContent);
     } else if (m.method === "ui/notifications/host-context-changed") {
       applyTheme(m.params);
+      applyLayout(m.params);
     }
   });
 
   if (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches) applyTheme({ theme: "dark" });
 
+  function start(ctx) {
+    applyTheme(ctx);
+    notify("ui/notifications/initialized");
+    ready = true;
+    applyLayout(ctx);
+    tellSize();
+  }
   request("ui/initialize", {
     protocolVersion: "2026-01-26",
-    appInfo: { name: "Kweli places", version: "2.2.0" },
-    appCapabilities: {}
-  }).then(function (res) {
-    applyTheme(res && res.hostContext);
-    notify("ui/notifications/initialized");
-  }).catch(function () { notify("ui/notifications/initialized"); });
+    appInfo: { name: "Kweli places", version: "2.3.0" },
+    appCapabilities: { availableDisplayModes: ["inline", "fullscreen"] }
+  }).then(function (res) { start(res && res.hostContext); }, function () { start(null); });
 
-  if (window.ResizeObserver) {
-    new ResizeObserver(function () {
-      var r = app.getBoundingClientRect();
-      notify("ui/notifications/size-changed", { width: Math.ceil(r.width), height: Math.ceil(r.height) + 2 });
-    }).observe(app);
-  }
+  if (window.ResizeObserver) new ResizeObserver(tellSize).observe(document.body);
 })();
 </script>
 </body>
