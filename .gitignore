@@ -13,3 +13,6 @@ worker-configuration.d.ts
 # ships them; keep your own local copies for development.
 CLAUDE.md
 .claude/
+
+# Playwright
+test-results/
