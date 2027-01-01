@@ -86,18 +86,17 @@ const EVENTS_PER_PLACE = 10;
 /** Upper bound on each outbound HTTP call (Overpass, Nominatim, agents, WorkOS). */
 export const UPSTREAM_TIMEOUT_MS = 25_000;
 
-const OVERPASS_ENDPOINT = "https://overpass-api.de/api/interpreter";
 /** Run time a lookup declares to Overpass: under UPSTREAM_TIMEOUT_MS. */
 const OVERPASS_QUERY_TIMEOUT_S = 20;
 /** What to tell the caller for each way Overpass can fail. */
 const OVERPASS_FAILURES: Record<OverpassFailure, string> = {
-  busy: "OpenStreetMap's lookup server is busy. Try again in a few minutes.",
+  busy: "OpenStreetMap's lookup servers are busy. Try again in a few minutes.",
   refused:
-    "OpenStreetMap's lookup server is turning Kweli away. Trying again won't help; use kweli_search_places for places Kweli already has.",
+    "OpenStreetMap's lookup servers are turning Kweli away. Trying again soon won't help; use kweli_search_places for places Kweli already has.",
   "query-limit":
     "the area is too large for one lookup. Try a smaller box or fewer categories.",
   other:
-    "OpenStreetMap's lookup server could not answer, and the reason was logged. Try again shortly.",
+    "OpenStreetMap's lookup servers could not answer, and the reason was logged. Try again shortly.",
 };
 const NOMINATIM_ENDPOINT = "https://nominatim.openstreetmap.org";
 
@@ -934,8 +933,9 @@ export function createKweliServer(deps: KweliDeps): McpServer {
       title: "Look up OSM features in a box",
       description:
         "Query OpenStreetMap (Overpass) for features in a bounding box, by category. Read-only: it " +
-        "writes nothing to the graph. Use to preview what a kweli_seed_region would find. Keep boxes " +
-        "small (a neighbourhood): large boxes time out. Paginated.",
+        "writes nothing to the graph. Use to preview what a kweli_seed_region would find. Covers Africa " +
+        "only: a box elsewhere comes back empty. Keep boxes small (a neighbourhood): large boxes " +
+        "time out. Paginated.",
       inputSchema: z.object({
         bbox: z
           .tuple([latSchema, lngSchema, latSchema, lngSchema])
@@ -960,21 +960,18 @@ export function createKweliServer(deps: KweliDeps): McpServer {
         try {
           features = await overpassLookup(
             {
-              endpoint: OVERPASS_ENDPOINT,
               fetchImpl: timedFetch,
               queryTimeoutSeconds: OVERPASS_QUERY_TIMEOUT_S,
+              onFailure: (server, error) =>
+                console.error(
+                  `[kweli-mcp] kweli_overpass_lookup: ${new URL(server).host}: ${error instanceof Error ? error.message : String(error)}`,
+                ),
             },
             { s, w, n, e },
             categories ?? "all",
           );
         } catch (error) {
-          if (error instanceof Error && error.name === "TimeoutError") {
-            console.error(
-              `[kweli-mcp] kweli_overpass_lookup: no answer from Overpass within ${UPSTREAM_TIMEOUT_MS / 1000}s`,
-            );
-          }
           if (!(error instanceof OverpassError)) throw error;
-          console.error(`[kweli-mcp] kweli_overpass_lookup: ${error.message}`);
           throw new ToolError(
             `kweli_overpass_lookup: ${OVERPASS_FAILURES[error.failure]}`,
           );

@@ -54,14 +54,25 @@ export const ALL_CATEGORIES = Object.keys(CATEGORY_FILTERS);
 
 const USER_AGENT = "Mukoko-Platform/1.0 (hello@nyuchi.com)";
 
+/**
+ * The public servers a lookup asks, in order: the ones Fundi Places imports
+ * from (nyuchi/fundi, workers/places/src/skills/overpass.ts). Both take any
+ * project. The first holds Africa only: asked about another continent it
+ * answers with nothing, not with an error. overpass-api.de is not one of them.
+ * It refuses connections from Cloudflare's Workers (HTTP 521) and is meant for
+ * people who edit the map.
+ */
+export const OVERPASS_SERVERS = [
+  "https://ovp.dresel.systems/api-af/interpreter",
+  "https://overpass.private.coffee/api/interpreter",
+] as const;
+
 /** Run time a query declares when the caller names none, in seconds. */
 const DEFAULT_QUERY_TIMEOUT_S = 60;
-/** Overpass is out of slots or capacity for the moment; asking again can work. */
+/** The server is out of slots or capacity for the moment. */
 const BUSY_STATUSES = new Set([429, 502, 503, 504]);
-/** Overpass has turned this client away; asking again only makes it worse. */
+/** The server has turned this client away. */
 const REFUSED_STATUSES = new Set([401, 403, 406]);
-const MAX_RETRY_WAIT_MS = 5_000;
-const DEFAULT_RETRY_WAIT_MS = 2_000;
 
 export type OverpassFailure = "busy" | "refused" | "query-limit" | "other";
 
@@ -86,14 +97,6 @@ function errorDetail(body: string): string {
     .replace(/\s+/g, " ")
     .trim()
     .slice(0, 300);
-}
-
-/** How long to wait before the one retry: what the server asks for, bounded. */
-function retryWaitMs(res: Response): number {
-  const header = res.headers.get("retry-after");
-  const seconds = header === null ? NaN : Number(header);
-  if (!Number.isFinite(seconds) || seconds < 0) return DEFAULT_RETRY_WAIT_MS;
-  return Math.min(seconds * 1000, MAX_RETRY_WAIT_MS);
 }
 
 function resolveFilters(categories: string[] | "all"): CategoryFilter[] {
@@ -137,40 +140,32 @@ interface OverpassElement {
 }
 
 export interface OverpassDeps {
-  endpoint: string;
+  /** Asked in this order until one answers, each of them once. */
+  servers?: readonly string[];
   fetchImpl?: typeof fetch;
   /**
    * The run time the query declares. Overpass admits a query by what it
    * declares, so ask for no more than the caller will wait.
    */
   queryTimeoutSeconds?: number;
+  /** Told of every server that gave no answer, also when a later one does. */
+  onFailure?: (server: string, error: unknown) => void;
 }
 
-export async function overpassLookup(
-  deps: OverpassDeps,
-  bbox: Bbox,
-  categories: string[] | "all",
-): Promise<OsmFeature[]> {
-  const query = buildOverpassQuery(bbox, categories, deps.queryTimeoutSeconds);
-  const doFetch = deps.fetchImpl ?? fetch;
-  const ask = () =>
-    doFetch(deps.endpoint, {
-      method: "POST",
-      headers: {
-        accept: "application/json, */*;q=0.1",
-        "content-type": "application/x-www-form-urlencoded",
-        "user-agent": USER_AGENT,
-      },
-      body: `data=${encodeURIComponent(query)}`,
-    });
-
-  let res = await ask();
-  if (BUSY_STATUSES.has(res.status)) {
-    const wait = retryWaitMs(res);
-    await res.body?.cancel();
-    await new Promise((resolve) => setTimeout(resolve, wait));
-    res = await ask();
-  }
+async function askServer(
+  server: string,
+  query: string,
+  doFetch: typeof fetch,
+): Promise<OverpassElement[]> {
+  const res = await doFetch(server, {
+    method: "POST",
+    headers: {
+      accept: "application/json, */*;q=0.1",
+      "content-type": "application/x-www-form-urlencoded",
+      "user-agent": USER_AGENT,
+    },
+    body: `data=${encodeURIComponent(query)}`,
+  });
   if (!res.ok) {
     const failure = BUSY_STATUSES.has(res.status)
       ? "busy"
@@ -192,8 +187,42 @@ export async function overpassLookup(
       errorDetail(data.remark),
     );
   }
+  return data.elements ?? [];
+}
+
+/**
+ * Ask each server once until one answers. A server that is busy or refuses is
+ * never asked again in the same lookup: the servers are shared and run by
+ * volunteers, they count requests by address, and asking again during a block
+ * makes the block longer, for Fundi's imports too.
+ */
+async function ask(
+  { servers = OVERPASS_SERVERS, fetchImpl = fetch, onFailure }: OverpassDeps,
+  query: string,
+): Promise<OverpassElement[]> {
+  let last: unknown = new OverpassError("other", 0, "no server to ask");
+  for (const server of servers) {
+    try {
+      return await askServer(server, query, fetchImpl);
+    } catch (error) {
+      onFailure?.(server, error);
+      last = error;
+      // Another server would run out of time on the same query.
+      if (error instanceof OverpassError && error.failure === "query-limit")
+        break;
+    }
+  }
+  throw last;
+}
+
+export async function overpassLookup(
+  deps: OverpassDeps,
+  bbox: Bbox,
+  categories: string[] | "all",
+): Promise<OsmFeature[]> {
+  const query = buildOverpassQuery(bbox, categories, deps.queryTimeoutSeconds);
   const out: OsmFeature[] = [];
-  for (const el of data.elements ?? []) {
+  for (const el of await ask(deps, query)) {
     const lat = el.lat ?? el.center?.lat;
     const lon = el.lon ?? el.center?.lon;
     if (lat === undefined || lon === undefined) continue;

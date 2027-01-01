@@ -50,12 +50,14 @@ All notable changes to this repository are documented here. The format follows
 - **The Worker runs beside the database.** It ran beside the caller, so every
   trip to the database crossed the Atlantic. `placement.region` has to change
   with the cluster's region.
-- **`kweli_overpass_lookup` says why it failed.** Every failure used to read
-  "busy or the box too large" and left nothing in the logs. The Worker now logs
-  what Overpass answered, and the caller is told whether it is busy, turning
-  Kweli away or out of time. A busy answer gets one retry, a refusal none. The
-  query declares 20 s where it declared 60, because Overpass admits queries by
-  the time they declare. A query cut short no longer reads as an empty area.
+- **`kweli_overpass_lookup` answers again, and says why when it can't.** It
+  asked overpass-api.de, which refuses connections from Cloudflare's Workers,
+  so it failed every time. It now asks the two public servers Fundi Places
+  imports from, each of them once. The first holds Africa only, so a box
+  elsewhere comes back empty. The Worker logs what each server answered, and
+  the caller is told whether they are busy, turning Kweli away or out of time.
+  The query declares 20 s where it declared 60, because Overpass admits queries
+  by the time they declare. A query cut short no longer reads as an empty area.
 - **The places card is more compact.** The map is smaller and the place cards
   lie over its lower part. What a card leaves out opens underneath when it is
   selected, and closes when it is selected again. Directions and Call are icon
