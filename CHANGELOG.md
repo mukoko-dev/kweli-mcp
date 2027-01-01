@@ -7,6 +7,10 @@ All notable changes to this repository are documented here. The format follows
 
 ### Changed
 
+- **Kweli in numbers is counted every six hours.** `kweli_get_open_stats` keeps
+  its answer in Cloudflare's cache, and `countedAt` says when it was counted. If
+  a new count fails, it gives the last one
+  ([#143](https://github.com/mukoko-dev/kweli-mcp/issues/143)).
 - **The places card's zoom buttons look like Kweli's.** They are two round
   buttons in one pill, as on the maps of the website, in place of the map
   library's white square, and they follow dark mode

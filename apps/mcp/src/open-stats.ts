@@ -6,6 +6,9 @@
  * by country, city and tier and one groups the organizations by tier; the rest
  * is adding up. `figures` and `rankings` are the same numbers in words, for
  * the card (`stats-app.ts`) and for the model.
+ *
+ * An answer is kept in Cloudflare's cache and counted again after six hours
+ * (`keptOpenStats`). `countedAt` says when.
  */
 
 import type { MongoClient } from "mongodb";
@@ -165,4 +168,56 @@ export async function openStats(
     placesByTier: byTier(placeTiers),
     organizationsByTier: byTier(orgTiers),
   };
+}
+
+type OpenStats = Awaited<ReturnType<typeof openStats>>;
+
+const GOOD_FOR_MS = 6 * 60 * 60 * 1000;
+/** An older answer is still better than none when a new count fails. */
+const KEPT_SECONDS = 24 * 60 * 60;
+
+/**
+ * The kept answer while it is good, else `count`, kept. Each Cloudflare
+ * location keeps its own. A cache that fails only costs a count, and a count
+ * that fails gives the last answer, with the time it was counted.
+ *
+ * `version` is the deployed version: another one may answer in another shape.
+ */
+export async function keptOpenStats(
+  count: () => Promise<OpenStats>,
+  version = "dev",
+): Promise<OpenStats> {
+  // Node, where the tests run, has no edge cache.
+  const cache = (globalThis as { caches?: { default?: Cache } }).caches
+    ?.default;
+  if (!cache) return count();
+
+  const key = `https://kweli.mukoko.com/mcp/kept/open-stats?v=${encodeURIComponent(version)}`;
+  const kept = await cache
+    .match(key)
+    .then((r) => r?.json() as Promise<OpenStats> | undefined)
+    .catch(() => undefined);
+  if (kept && Date.now() - Date.parse(kept.countedAt) < GOOD_FOR_MS)
+    return kept;
+
+  try {
+    const fresh = await count();
+    // Counted, but the countries' names could not be read: try again next time.
+    if (!fresh.rankings[0]!.rows.length) return fresh;
+    await cache
+      .put(
+        key,
+        Response.json(fresh, {
+          headers: { "cache-control": `public, max-age=${KEPT_SECONDS}` },
+        }),
+      )
+      .catch((e: unknown) =>
+        console.error("[kweli-mcp] open stats not kept:", String(e)),
+      );
+    return fresh;
+  } catch (error) {
+    if (!kept) throw error;
+    console.error("[kweli-mcp] open stats not counted:", String(error));
+    return kept;
+  }
 }

@@ -1,9 +1,9 @@
 // Kweli in numbers: what kweli_get_open_stats counts, and the card it is
 // drawn with.
 
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { MongoClient } from "mongodb";
-import { openStats } from "../src/open-stats";
+import { keptOpenStats, openStats } from "../src/open-stats";
 import { clearPlaceContextCache } from "../src/place-context";
 import { NOTO_SERIF } from "../src/places-app";
 import { STATS_APP_CSP, STATS_APP_HTML, STATS_APP_URI } from "../src/stats-app";
@@ -125,6 +125,81 @@ describe("kweli_get_open_stats", () => {
     expect(s.totalPlaces).toBe(47);
     expect(s.byCountry[0]).toMatchObject({ countryId: "zw", country: null });
     expect(s.rankings[0]!.rows).toEqual([]);
+  });
+});
+
+describe("keeping the numbers", () => {
+  const edge = (fails = false) => {
+    const kept = new Map<string, string>();
+    vi.stubGlobal("caches", {
+      default: {
+        match: async (key: string) => {
+          if (fails) throw new Error("no cache");
+          return kept.has(key) ? new Response(kept.get(key)) : undefined;
+        },
+        put: async (key: string, r: Response) => {
+          if (fails) throw new Error("no cache");
+          kept.set(key, await r.text());
+        },
+      },
+    });
+    return kept;
+  };
+  const counter = (data: Record<string, unknown[]> = DATA) =>
+    vi.fn(() => openStats(fake(data), SHOWN, 1000));
+  const hours = (n: number) =>
+    vi.setSystemTime(Date.parse("2027-01-01T00:00:00Z") + n * 3_600_000);
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    hours(0);
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it("counts once in six hours, and says when it did", async () => {
+    edge();
+    const count = counter();
+    const first = await keptOpenStats(count);
+    hours(5.9);
+    expect(await keptOpenStats(count)).toEqual(first);
+    expect(count).toHaveBeenCalledTimes(1);
+    hours(6.1);
+    const second = await keptOpenStats(count);
+    expect(count).toHaveBeenCalledTimes(2);
+    expect(second.countedAt).toBe("2027-01-01T06:06:00.000Z");
+  });
+
+  it("gives the last numbers when a new count fails, and fails with none", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    edge();
+    const failing = () => Promise.reject(new Error("database away"));
+    await expect(keptOpenStats(failing)).rejects.toThrow("database away");
+    const first = await keptOpenStats(counter());
+    hours(7);
+    expect(await keptOpenStats(failing)).toEqual(first);
+  });
+
+  it("counts again after a new version, and when the cache is away", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    edge();
+    const count = counter();
+    await keptOpenStats(count, "a");
+    await keptOpenStats(count, "b");
+    expect(count).toHaveBeenCalledTimes(2);
+    edge(true);
+    expect((await keptOpenStats(count, "b")).totalPlaces).toBe(47);
+    expect(count).toHaveBeenCalledTimes(3);
+  });
+
+  it("does not keep numbers whose countries have no names", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const kept = edge();
+    const { placesGeo: _, ...rest } = DATA;
+    await keptOpenStats(counter(rest));
+    expect(kept.size).toBe(0);
   });
 });
 
