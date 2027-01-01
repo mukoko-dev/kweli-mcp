@@ -274,7 +274,7 @@ describe("Kweli MCP through the SDK client", () => {
     }
   });
 
-  it("logs what Overpass answered and tells the caller when it is turned away", async () => {
+  it("logs what each Overpass server answered and tells the caller when it is turned away", async () => {
     const c = await connect();
     vi.stubGlobal(
       "fetch",
@@ -288,9 +288,13 @@ describe("Kweli MCP through the SDK client", () => {
     expect(result.isError).toBe(true);
     expect(text(result)).toContain("turning Kweli away");
     expect(text(result)).not.toContain("406");
-    expect(log).toHaveBeenCalledWith(
-      expect.stringContaining("Overpass 406 (refused): Not Acceptable"),
-    );
+    for (const host of ["ovp.dresel.systems", "overpass.private.coffee"]) {
+      expect(log).toHaveBeenCalledWith(
+        expect.stringContaining(
+          `${host}: Overpass 406 (refused): Not Acceptable`,
+        ),
+      );
+    }
   });
 
   it("logs an Overpass lookup that gets no answer in time", async () => {
@@ -309,7 +313,7 @@ describe("Kweli MCP through the SDK client", () => {
     expect(result.isError).toBe(true);
     expect(text(result)).toContain("did not answer within 25s");
     expect(log).toHaveBeenCalledWith(
-      expect.stringContaining("no answer from Overpass within 25s"),
+      expect.stringContaining("ovp.dresel.systems: too slow"),
     );
   });
 
