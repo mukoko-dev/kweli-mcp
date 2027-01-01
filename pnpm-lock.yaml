@@ -7,7 +7,7 @@ settings:
 overrides:
   just-bash>minimatch: ^11.0.1
   bson: 7.3.4
-  hono: ^4.13.21
+  hono: ^5.0.4
   '@modelcontextprotocol/sdk': 1.32.1
   undici: ^7.30.1
   brace-expansion@5: ^5.0.12
@@ -61,8 +61,8 @@ importers:
         specifier: 7.3.4
         version: 7.3.4
       hono:
-        specifier: ^4.13.21
-        version: 4.13.27
+        specifier: ^5.0.4
+        version: 5.0.7
       jose:
         specifier: ^6.3.0
         version: 6.3.1
@@ -636,7 +636,7 @@ packages:
     resolution: {integrity: sha512-eRiJ2DMgLE5RPSUmU/MApJpXf5TqK3RnGdqXldPExzX/90FdXN4o92r4TDSXowMSEJ6HSNJB6XfBiuiGsqdP4g==}
     engines: {node: '>=22.12.0'}
     peerDependencies:
-      hono: ^4.13.21
+      hono: ^5.0.4
 
   '@img/colour@1.1.0':
     resolution: {integrity: sha512-Td76q7j57o/tLVdgS746cYARfSyxk8iEfRxewL9h4OMzYhbW4TAcppl0mT4eyqXddh6L/jwoM75mo7ixa/pCeQ==}
@@ -1585,13 +1585,9 @@ packages:
     resolution: {integrity: sha512-T2UbfbBEF32wiepXIsMlTW9+dDYC6wMh/t/vYA4tuOMKqWz/n3vr1NFSxQiyP+zk2mXsoMA/i/7qV6LKut1t1A==}
     engines: {node: '>= 0.4'}
 
-  hono@4.13.27:
-    resolution: {integrity: sha512-5C6wX4P3eIpQpE7bLNu5ED904q9OrKPP4DkXBlu/PAW20332ttTi/bbZF9j5PC60g7jkSxe6BOzkB6XLciq2mQ==}
-    engines: {node: '>=16.9.0'}
-
-  hono@4.13.28:
-    resolution: {integrity: sha512-LasKPaq2ZPkVTAOZj374th7lD1UXJx3Pl6dBmGzMi1KAoLd9JIiRABP8mlA3oKKF5JQmVD3EtBMUjVY6CtCwtw==}
-    engines: {node: '>=16.9.0'}
+  hono@5.0.7:
+    resolution: {integrity: sha512-YZ0M/t5liB3gN9ik2qzVucEixBVRT/Yv3RL4WrQH+LHD1Bkxk3GKaHJ+eAj+4LtLq+2rA1Ce2tsaO2pNW3e5nQ==}
+    engines: {node: '>=22.12.0'}
 
   http-errors@2.0.1:
     resolution: {integrity: sha512-4FbRdAX+bSdmo4AUFuS0WNiPz8NgFt+r8ThgNWmlrjQjt1Q7ZR9+zTlce2859x4KSXrwIsaeTqDoKQmtP8pLmQ==}
@@ -2784,9 +2780,9 @@ snapshots:
   '@esbuild/win32-x64@0.28.2':
     optional: true
 
-  '@hono/node-server@2.2.0(hono@4.13.28)':
+  '@hono/node-server@2.2.0(hono@5.0.7)':
     dependencies:
-      hono: 4.13.28
+      hono: 5.0.7
     optional: true
 
   '@img/colour@1.1.0': {}
@@ -2985,7 +2981,7 @@ snapshots:
 
   '@modelcontextprotocol/sdk@1.32.1(@cfworker/json-schema@4.2.0)(zod@4.6.7)':
     dependencies:
-      '@hono/node-server': 2.2.0(hono@4.13.28)
+      '@hono/node-server': 2.2.0(hono@5.0.7)
       ajv: 8.21.0
       ajv-formats: 3.0.1(ajv@8.21.0)
       content-type: 1.0.5
@@ -2995,7 +2991,7 @@ snapshots:
       eventsource-parser: 3.1.2
       express: 5.3.0
       express-rate-limit: 8.7.6(express@5.3.0)
-      hono: 4.13.28
+      hono: 5.0.7
       jose: 6.3.1
       json-schema-typed: 8.0.2
       pkce-challenge: 5.0.2
@@ -3698,10 +3694,7 @@ snapshots:
     dependencies:
       function-bind: 1.1.2
 
-  hono@4.13.27: {}
-
-  hono@4.13.28:
-    optional: true
+  hono@5.0.7: {}
 
   http-errors@2.0.1:
     dependencies:
