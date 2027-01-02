@@ -50,7 +50,7 @@ import {
 } from "@kweli-mcp/skills";
 import type { Tracer } from "@kweli-mcp/telemetry";
 import { KWELI_HELP, KWELI_ICONS, KWELI_SITE } from "./links";
-import { openStats } from "./open-stats";
+import { keptOpenStats, openStats } from "./open-stats";
 import { websiteIconUrl } from "./place-icon";
 import {
   cardMayLoad,
@@ -1468,10 +1468,11 @@ export function createKweliServer(deps: KweliDeps): McpServer {
     {
       title: "Kweli in numbers",
       description:
-        "How big Kweli is right now: the places and organizations it lists, the countries they are " +
+        "How big Kweli is: the places and organizations it lists, the countries they are " +
         "in, and how many are verified, with the top 20 countries and top 10 cities by place count " +
         "and counts per verification tier. Counts what people can find on Kweli, not hidden records. " +
-        "`figures` says in words what each number counts.",
+        "`figures` says in words what each number counts. Counted again every six hours: `countedAt` " +
+        "says when.",
       inputSchema: z.object({}),
       outputSchema: z.object({
         countedAt: z.string(),
@@ -1514,7 +1515,12 @@ export function createKweliServer(deps: KweliDeps): McpServer {
       _meta: { ui: { resourceUri: STATS_APP_URI } },
     },
     guarded("kweli_get_open_stats", async () =>
-      jsonResult(await openStats(await mongo(), SHOWN, maxTimeMS)),
+      jsonResult(
+        await keptOpenStats(
+          async () => openStats(await mongo(), SHOWN, maxTimeMS),
+          env.CF_VERSION_METADATA?.id,
+        ),
+      ),
     ),
   );
 
